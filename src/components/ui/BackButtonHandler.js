@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 import {
   pushNavigation,
   getBackTarget,
@@ -29,6 +30,32 @@ export function BackButtonHandler() {
   const router = useRouter();
   const initialized = useRef(false);
   const wasPopState = useRef(false);
+  // Exit is confirmed in-app (ConfirmModal), not with window.confirm: the
+  // native dialog is browser chrome and can't match the app shell.
+  const [exitOpen, setExitOpen] = useState(false);
+  const exitOpenRef = useRef(false);
+
+  const requestExit = useCallback(() => {
+    if (exitOpenRef.current) return;
+    exitOpenRef.current = true;
+    setExitOpen(true);
+  }, []);
+
+  const dismissExit = useCallback(() => {
+    exitOpenRef.current = false;
+    setExitOpen(false);
+  }, []);
+
+  const confirmExit = useCallback(async () => {
+    exitOpenRef.current = false;
+    setExitOpen(false);
+    try {
+      const { App } = await import("@capacitor/app");
+      await App.exitApp();
+    } catch {
+      // Browser/dev — nothing to exit.
+    }
+  }, []);
 
   // ── Track popstate events (browser back/forward navigation) ──────
   useEffect(() => {
@@ -64,26 +91,8 @@ export function BackButtonHandler() {
   useEffect(() => {
     let handle = null;
 
-    // Native confirm keeps this dependency-free. Re-armed after each use so
-    // the prompt can fire again on a later press. Note: registering any
-    // backButton listener disables Capacitor's default exit, so confirming
-    // must call exitApp() explicitly.
-    const confirmExit = async () => {
-      if (typeof window === "undefined") return;
-      if (window.__exitPromptOpen) return;
-      window.__exitPromptOpen = true;
-      const leave = window.confirm("Exit ClutchD?");
-      window.__exitPromptOpen = false;
-      if (leave) {
-        try {
-          const { App } = await import("@capacitor/app");
-          await App.exitApp();
-        } catch {
-          // Browser/dev — nothing to exit.
-        }
-      }
-    };
-
+    // Note: registering any backButton listener disables Capacitor's default
+    // exit, so confirming must call exitApp() explicitly.
     async function setup() {
       try {
         const { App } = await import("@capacitor/app");
@@ -109,13 +118,13 @@ export function BackButtonHandler() {
           switch (target.action) {
             case "exit":
               // Auth page — confirm before letting the app exit.
-              confirmExit();
+              requestExit();
               break;
 
             case "stay":
               // Dashboard — don't navigate back to auth. Confirm so an
               // accidental press doesn't kill the app; confirming exits.
-              confirmExit();
+              requestExit();
               break;
 
             case "back":
@@ -123,7 +132,7 @@ export function BackButtonHandler() {
               if (window.history.length > 1) {
                 window.history.back();
               } else {
-                confirmExit();
+                requestExit();
               }
               break;
           }
@@ -141,9 +150,17 @@ export function BackButtonHandler() {
         handle.remove();
       }
     };
-    // `router` and `pathname` are stable; effect intentionally mounts once.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [router, requestExit]);
 
-  return null;
+  return (
+    <ConfirmModal
+      isOpen={exitOpen}
+      onClose={dismissExit}
+      onConfirm={confirmExit}
+      title="Exit ClutchD?"
+      message="Close the app? You'll stay signed in and can pick up where you left off."
+      confirmLabel="Exit"
+      variant="danger"
+    />
+  );
 }

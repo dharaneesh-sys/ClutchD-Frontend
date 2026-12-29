@@ -9,6 +9,33 @@ const config = {
     cleartext: true,
   },
   plugins: {
+    // Native shell chrome. Colours here are only the pre-hydration defaults;
+    // NativeShell re-applies them at runtime so dark mode matches the app.
+    StatusBar: {
+      overlaysWebView: false,
+      style: 'LIGHT',
+      backgroundColor: '#F5F7FB',
+    },
+    SplashScreen: {
+      launchShowDuration: 800,
+      launchAutoHide: true,
+      backgroundColor: '#1A73E8',
+      androidScaleType: 'CENTER_CROP',
+      showSpinner: false,
+      splashFullScreen: true,
+      splashImmersive: false,
+    },
+    Keyboard: {
+      // adjustResize keeps the focused field above the keyboard instead of
+      // letting the keyboard cover it (the default webview behaviour).
+      resize: 'native',
+      resizeOnFullScreen: true,
+    },
+    PushNotifications: {
+      // Show a real Android notification (with channel sound) even while the
+      // app is in the foreground. Background pushes use the system tray as usual.
+      presentationOptions: ['alert', 'sound', 'badge'],
+    },
     FirebaseAuthentication: {
       skipNativeAuth: true,
       providers: ['google.com'],
