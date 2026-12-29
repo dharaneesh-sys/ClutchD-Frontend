@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
   Search,
   SlidersHorizontal,
@@ -16,6 +17,8 @@ import { useProductStore } from "@/store/productStore";
 import { SORT_OPTIONS } from "@/lib/constants";
 import { ProductCard } from "@/components/marketplace/ProductCard";
 import { SearchFilters } from "@/components/marketplace/SearchFilters";
+import { VehicleBar } from "@/components/marketplace/VehicleBar";
+import { PARTS_CATEGORIES } from "@/lib/partsCatalog";
 import { Shimmer, ShimmerCard } from "@/components/ui/Shimmer";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -257,7 +260,16 @@ function SearchPageContent() {
     <div className="min-h-dvh">
       {/* ─── Search Header ─────────────────────────────────── */}
       <div className="sticky top-0 z-30 surface-card rounded-none border-b border-border-subtle">
-        <div className="max-w-7xl mx-auto px-4 py-3">
+        <div className="max-w-7xl mx-auto space-y-3 px-4 py-3">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h1 className="type-headline-3 text-foreground">Find the right part</h1>
+              <p className="text-xs text-text-muted">Search the full ClutchD parts catalog</p>
+            </div>
+          </div>
+
+          <VehicleBar />
+
           <div className="relative">
             <Search
               size={18}
@@ -290,6 +302,19 @@ function SearchPageContent() {
               </button>
             )}
           </div>
+
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-0.5">
+            {PARTS_CATEGORIES.map((category) => (
+              <button
+                key={category.slug}
+                type="button"
+                onClick={() => router.push(`/marketplace/categories/id?id=${category.slug}`)}
+                className="shrink-0 rounded-full border border-border-subtle px-3 py-1.5 text-[11px] font-semibold text-text-muted transition-colors hover:bg-surface-soft hover:text-foreground"
+              >
+                {category.name}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -311,7 +336,7 @@ function SearchPageContent() {
             <button
               type="button"
               onClick={handleRetry}
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-[var(--background)] hover:bg-[var(--primary-dark)] transition-colors"
+              className="inline-flex items-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-2.5 text-sm font-semibold text-[var(--on-primary)] hover:bg-[var(--primary-dark)] transition-colors"
             >
               Try Again
             </button>
@@ -320,17 +345,47 @@ function SearchPageContent() {
       )}
 
       {searchState === "NO_QUERY" && (
-        <div className="max-w-7xl mx-auto px-4 py-16">
-          <div className="flex flex-col items-center justify-center text-center">
-            <div className="w-14 h-14 rounded-2xl bg-surface-soft flex items-center justify-center mb-4">
-              <Search size={26} className="text-text-dim" />
+        <div className="mx-auto max-w-3xl px-4 py-8">
+          <div className="mb-6 text-center">
+            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-surface-soft text-[var(--primary-dark)]">
+              <Search size={26} aria-hidden="true" />
             </div>
-            <h2 className="text-lg font-semibold text-foreground mb-1">
-              Search products
-            </h2>
-            <p className="text-sm text-text-muted max-w-md">
-              Find auto parts, accessories, and more from our marketplace.
+            <h2 className="text-lg font-semibold text-foreground">What part do you need?</h2>
+            <p className="mx-auto mt-1 max-w-md text-sm text-text-muted">
+              Search the full catalog or start with a category below.
             </p>
+          </div>
+
+          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+            Popular searches
+          </p>
+          <div className="mb-7 flex flex-wrap gap-2">
+            {["Engine oil", "Brake", "Battery", "Chain", "Spark plug", "Air filter"].map((term) => (
+              <button
+                key={term}
+                type="button"
+                onClick={() => setLocalQuery(term)}
+                className="rounded-full border border-border-subtle px-3.5 py-2 text-xs font-semibold text-text-muted transition-colors hover:border-primary/40 hover:bg-surface-soft hover:text-foreground"
+              >
+                {term}
+              </button>
+            ))}
+          </div>
+
+          <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">
+            Browse by category
+          </p>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {PARTS_CATEGORIES.map((category) => (
+              <Link
+                key={category.slug}
+                href={`/marketplace/categories/id?id=${category.slug}`}
+                className="surface-card-interactive flex flex-col gap-1 rounded-2xl p-4"
+              >
+                <span className="text-sm font-semibold text-foreground">{category.name}</span>
+                <span className="text-xs leading-snug text-text-muted">{category.description}</span>
+              </Link>
+            ))}
           </div>
         </div>
       )}

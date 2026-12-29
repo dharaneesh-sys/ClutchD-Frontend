@@ -94,7 +94,7 @@ export function ProductCard({ product, className }) {
       onClick={() => router.push(`/marketplace/product/id?id=${id}`)}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); router.push(`/marketplace/product/id?id=${id}`); }}}
       className={cn(
-        "surface-card-interactive group rounded-2xl overflow-hidden cursor-pointer",
+        "surface-card-interactive group rounded-2xl overflow-hidden cursor-pointer border border-[var(--border)]",
         "flex h-full flex-col",
         "hover-lift active-press",
         className
@@ -139,7 +139,7 @@ export function ProductCard({ product, className }) {
             className={cn(
               "absolute top-3 right-3 inline-flex items-center justify-center w-8 h-8 rounded-full transition-all active:scale-95",
               "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
-              fav ? "bg-[var(--color-surface-mid)] text-icon-highlight" : "bg-[var(--surface-container)]/80 text-on-surface-variant hover:text-on-surface"
+              fav ? "bg-[var(--color-surface-mid)] text-icon-highlight" : "bg-[var(--surface-card)] text-[var(--text-muted)] shadow-[var(--shadow-card)] hover:text-[var(--foreground)]"
             )}
           >
             <Heart size={15} className={fav ? "fill-current" : ""} />
@@ -209,7 +209,7 @@ export function ProductCard({ product, className }) {
               "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50",
               adding
                 ? "bg-[var(--color-surface-soft)] text-[var(--primary-light)] cursor-default"
-                : "bg-[var(--primary)] text-[var(--background)] hover:bg-[var(--primary-dark)] active:scale-95"
+                : "bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-dark)] active:scale-95"
             )}
           >
             {adding ? (

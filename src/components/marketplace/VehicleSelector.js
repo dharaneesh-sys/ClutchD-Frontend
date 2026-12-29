@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { Car, RotateCcw, CheckCircle2 } from "lucide-react";
+import { Car, Bike, RotateCcw, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Select } from "@/components/ui/Select";
@@ -10,7 +10,10 @@ import {
   VEHICLE_MODELS,
   VEHICLE_YEARS,
   VEHICLE_VARIANTS,
+  VEHICLE_TYPES,
+  getMakesByType,
 } from "@/lib/vehicleData";
+import { readSelectedVehicle, writeSelectedVehicle } from "@/lib/vehicleSelection";
 
 const STORAGE_KEY = "clutchd-selected-vehicle";
 
@@ -19,18 +22,7 @@ const STORAGE_KEY = "clutchd-selected-vehicle";
  * Returns null if nothing stored or JSON fails to parse.
  */
 function loadVehicle() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    // Validate shape — must have at least a make
-    if (parsed && typeof parsed === "object" && parsed.make) {
-      return parsed;
-    }
-    return null;
-  } catch {
-    return null;
-  }
+  return readSelectedVehicle(STORAGE_KEY);
 }
 
 /**
@@ -47,30 +39,34 @@ function loadVehicle() {
  * @param {string}   [props.className]       — Additional wrapper classes
  */
 export function VehicleSelector({ onVehicleChange, className, initialVehicle }) {
+  const [vehicleType, setVehicleType] = useState("car");
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
   const [variant, setVariant] = useState("");
 
   // ── Initialise from initialVehicle (priority) or localStorage ──
+  // Deferred by a task: the page is server-rendered, and reading localStorage
+  // during render would make the first client render disagree with the HTML.
   useEffect(() => {
-    if (initialVehicle) {
-      setMake(initialVehicle.make || "");
-      setModel(initialVehicle.model || "");
-      setYear(initialVehicle.year || "");
-      setVariant(initialVehicle.variant || "");
-    } else {
-      const saved = loadVehicle();
-      if (saved) {
-        setMake(saved.make || "");
-        setModel(saved.model || "");
-        setYear(saved.year || "");
-        setVariant(saved.variant || "");
-      }
-    }
+    const apply = () => {
+      const source = initialVehicle ?? loadVehicle();
+      if (!source) return;
+      const makeMeta = VEHICLE_MAKES.find((m) => m.value === source.make);
+      setVehicleType(source.vehicleType || makeMeta?.type || "car");
+      setMake(source.make || "");
+      setModel(source.model || "");
+      setYear(source.year || "");
+      setVariant(source.variant || "");
+    };
+    if (!initialVehicle && !loadVehicle()) return undefined;
+    const id = setTimeout(apply, 0);
+    return () => clearTimeout(id);
   }, [initialVehicle]);
 
   // ── Derived: available options for each cascade level ────────────
+  const availableMakes = useMemo(() => getMakesByType(vehicleType), [vehicleType]);
+
   const availableModels = useMemo(
     () => (make ? VEHICLE_MODELS[make] ?? [] : []),
     [make],
@@ -86,6 +82,14 @@ export function VehicleSelector({ onVehicleChange, className, initialVehicle }) 
   );
 
   // ── Reset dependent dropdowns when parent changes ───────────────
+  const handleTypeChange = useCallback((nextType) => {
+    setVehicleType(nextType);
+    setMake("");
+    setModel("");
+    setYear("");
+    setVariant("");
+  }, []);
+
   const handleMakeChange = useCallback((e) => {
     const newMake = e.target.value;
     setMake(newMake);
@@ -119,6 +123,7 @@ export function VehicleSelector({ onVehicleChange, className, initialVehicle }) 
     const variantMeta = availableVariants.find((v) => v.value === variant);
 
     return {
+      vehicleType,
       make,
       makeLabel: makeMeta?.label ?? make,
       model,
@@ -127,15 +132,13 @@ export function VehicleSelector({ onVehicleChange, className, initialVehicle }) 
       variant,
       variantLabel: variantMeta?.label ?? variant,
     };
-  }, [make, model, year, variant, availableModels, availableVariants]);
+  }, [vehicleType, make, model, year, variant, availableModels, availableVariants]);
 
   useEffect(() => {
-    if (fullSelection && fullSelection.make && fullSelection.model && fullSelection.year && fullSelection.variant) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(fullSelection));
-      } catch {
-        // localStorage full or unavailable — silently ignore
-      }
+    // Variant data is not populated for every model, so a complete make →
+    // model → year selection is enough to shop. Variant stays optional.
+    if (fullSelection && fullSelection.make && fullSelection.model && fullSelection.year) {
+      writeSelectedVehicle(fullSelection, STORAGE_KEY);
       onVehicleChange?.(fullSelection);
     } else {
       // Partial selection — notify with null so parent knows it's incomplete
@@ -149,15 +152,13 @@ export function VehicleSelector({ onVehicleChange, className, initialVehicle }) 
     setModel("");
     setYear("");
     setVariant("");
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // ignore
-    }
+    writeSelectedVehicle(null, STORAGE_KEY);
     onVehicleChange?.(null);
   }, [onVehicleChange]);
 
-  const isComplete = !!(make && model && year && variant);
+  const TypeIcon = vehicleType === "bike" ? Bike : Car;
+
+  const isComplete = !!(make && model && year);
 
   return (
     <GlassCard className={cn("p-5 sm:p-6", className)}>
@@ -165,11 +166,11 @@ export function VehicleSelector({ onVehicleChange, className, initialVehicle }) 
       <div className="flex items-center justify-between gap-3 mb-5">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/15 text-primary-light">
-            <Car size={18} />
+            <TypeIcon size={18} />
           </div>
           <div>
             <h3 className="text-sm font-semibold text-text-primary">
-              Vehicle Fitment
+              Car &amp; Bike Fitment
             </h3>
             <p className="text-[0.6875rem] text-text-dim">
               Select your vehicle to check part compatibility
@@ -190,13 +191,43 @@ export function VehicleSelector({ onVehicleChange, className, initialVehicle }) 
         )}
       </div>
 
+      {/* ── Vehicle type toggle ──────────────────────────────── */}
+      <div
+        role="tablist"
+        aria-label="Vehicle type"
+        className="mb-4 inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-soft)] p-1"
+      >
+        {VEHICLE_TYPES.map((type) => {
+          const active = vehicleType === type.value;
+          const Icon = type.value === "bike" ? Bike : Car;
+          return (
+            <button
+              key={type.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => handleTypeChange(type.value)}
+              className={cn(
+                "inline-flex min-h-[38px] items-center gap-1.5 rounded-lg px-4 text-xs font-semibold transition-colors",
+                active
+                  ? "bg-[var(--surface-card)] text-[var(--primary-dark)] shadow-[var(--shadow-card)]"
+                  : "text-[var(--text-muted)] hover:text-[var(--foreground)]",
+              )}
+            >
+              <Icon size={14} aria-hidden="true" />
+              {type.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* ── Dropdown grid ────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {/* Make */}
         <Select
           label="Make"
-          placeholder="Select make…"
-          options={VEHICLE_MAKES}
+          placeholder={vehicleType === "bike" ? "Select bike make…" : "Select car make…"}
+          options={availableMakes}
           value={make}
           onChange={handleMakeChange}
         />
@@ -241,8 +272,12 @@ export function VehicleSelector({ onVehicleChange, className, initialVehicle }) 
             <span className="text-text-muted">{fullSelection.modelLabel}</span>
             {" · "}
             <span className="text-text-muted">{fullSelection.year}</span>
-            {" · "}
-            <span className="text-text-dim">{fullSelection.variantLabel}</span>
+            {fullSelection.variantLabel ? (
+              <>
+                {" · "}
+                <span className="text-text-dim">{fullSelection.variantLabel}</span>
+              </>
+            ) : null}
           </span>
         </div>
       )}

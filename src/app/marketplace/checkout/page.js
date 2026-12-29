@@ -13,6 +13,7 @@ import {
   Truck,
   Wallet,
   Banknote,
+  ShieldCheck,
 } from "lucide-react";
 import { useCartStore } from "@/store/cartStore";
 import { useOrderStore } from "@/store/orderStore";
@@ -256,7 +257,7 @@ if (items.length === 0 && step === "form") {
 
             <Link
               href="/marketplace"
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-b from-[var(--primary-light)] via-[var(--primary)] to-[var(--primary-dark)] px-8 text-sm font-medium text-[var(--background)] shadow-[0_10px_26px_rgba(var(--color-primary-rgb),0.25)] transition-all hover-lift active-press"
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-gradient-to-b from-[var(--primary-light)] via-[var(--primary)] to-[var(--primary-dark)] px-8 text-sm font-semibold text-[var(--on-primary)] shadow-[0_10px_26px_rgba(var(--color-primary-rgb),0.25)] transition-all hover-lift active-press"
             >
               Continue Shopping
             </Link>
@@ -271,18 +272,47 @@ if (items.length === 0 && step === "form") {
   return (
     <div className="animate-fade-in-up p-4">
       <div className="mx-auto max-w-6xl">
-        <div className="mb-6">
+        <div className="mb-6 space-y-3">
           <button
             onClick={() => router.push("/marketplace/cart")}
-            className="mb-3 flex items-center gap-1 text-sm text-text-muted transition-colors hover:text-text-primary"
+            className="flex items-center gap-1 text-sm text-text-muted transition-colors hover:text-text-primary"
           >
             <ChevronLeft size={16} />
             Back to Cart
           </button>
-          <h1 className="text-2xl font-bold text-foreground">Checkout</h1>
-          <p className="mt-0.5 text-sm text-text-muted">
-            Fill in your details to complete the order
-          </p>
+
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Checkout</h1>
+              <p className="mt-0.5 text-sm text-text-muted">
+                Fill in your details to complete the order
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle px-3 py-1 text-xs font-semibold text-text-muted">
+              <ShieldCheck size={13} className="text-icon-highlight" />
+              Secure
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-[11px] font-medium">
+            {["Cart", "Details", "Payment"].map((label, i) => (
+              <span key={label} className="flex items-center gap-1.5">
+                {i > 0 && <span className="h-px w-4 bg-outline" aria-hidden="true" />}
+                <span
+                  className={cn(
+                    "rounded-full px-2.5 py-1",
+                    i === 0
+                      ? "text-text-dim"
+                      : i === 1
+                        ? "bg-primary/15 text-primary-light"
+                        : "text-text-dim",
+                  )}
+                >
+                  {label}
+                </span>
+              </span>
+            ))}
+          </div>
         </div>
 
         <div className="flex flex-col gap-6 lg:flex-row">
@@ -551,9 +581,9 @@ if (items.length === 0 && step === "form") {
                 {isLoading ? "Placing Order..." : "Place Order"}
               </Button>
 
-              <p className="text-center text-xs text-text-dim">
-                Your payment is securely processed. No real charges will be made
-                for this order.
+              <p className="flex items-center justify-center gap-1.5 text-center text-[11px] text-text-dim">
+                <ShieldCheck size={12} />
+                Your payment is securely processed. No real charges are made.
               </p>
             </div>
           </div>

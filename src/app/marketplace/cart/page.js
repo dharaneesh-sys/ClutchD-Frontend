@@ -3,7 +3,7 @@
 import { useState, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShoppingCart, Minus, Plus, Trash2, Tag } from "lucide-react";
+import { ShoppingCart, Minus, Plus, Trash2, Tag, ArrowLeft, ShieldCheck, Truck } from "lucide-react";
 import { useCartStore } from "@/store/cartStore";
 import { ProductImage } from "@/components/marketplace/ProductImage";
 import { Button } from "@/components/ui/Button";
@@ -92,11 +92,51 @@ if (items.length === 0) {
     <div className="animate-fade-in-up p-4">
       <div className="mx-auto max-w-6xl">
         {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-foreground">Shopping Cart</h1>
-          <p className="mt-0.5 text-sm text-text-muted">
-            {items.length} item{items.length !== 1 ? "s" : ""}
-          </p>
+        <div className="mb-6 space-y-3">
+          <Link
+            href="/marketplace"
+            className="inline-flex items-center gap-1 text-xs font-medium text-text-muted transition-colors hover:text-foreground"
+          >
+            <ArrowLeft size={14} />
+            Continue shopping
+          </Link>
+
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">Shopping Cart</h1>
+              <p className="mt-0.5 text-sm text-text-muted">
+                {items.length} item{items.length !== 1 ? "s" : ""} ready to checkout
+              </p>
+            </div>
+            <span className="rounded-full border border-border-subtle px-3 py-1 text-xs font-semibold text-text-muted">
+              {items.length} item{items.length !== 1 ? "s" : ""}
+            </span>
+          </div>
+
+          {deliveryCharge > 0 ? (
+            <div className="rounded-2xl border border-border-subtle bg-surface-container-low p-3">
+              <div className="mb-2 flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 text-text-muted">
+                  <Truck size={13} />
+                  Add {formatCurrency(DELIVERY_FREE_THRESHOLD - subtotal)} for free delivery
+                </span>
+                <span className="tabular-nums font-semibold text-text-primary">
+                  {Math.round((subtotal / DELIVERY_FREE_THRESHOLD) * 100)}%
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-surface-soft">
+                <div
+                  className="h-full rounded-full bg-primary transition-all duration-500"
+                  style={{ width: `${Math.min(100, (subtotal / DELIVERY_FREE_THRESHOLD) * 100)}%` }}
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 rounded-2xl bg-success/10 px-3 py-2.5 text-xs font-medium text-success">
+              <Truck size={14} />
+              You&apos;ve unlocked free delivery on this order.
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col gap-6 lg:flex-row">
@@ -306,6 +346,11 @@ if (items.length === 0) {
               >
                 Proceed to Checkout
               </Button>
+
+              <p className="flex items-center justify-center gap-1.5 text-[11px] text-text-dim">
+                <ShieldCheck size={12} />
+                Secure checkout · Genuine parts only
+              </p>
 
               <Link
                 href="/marketplace"

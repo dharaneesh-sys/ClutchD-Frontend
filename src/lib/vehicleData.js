@@ -11,7 +11,13 @@
  *   variants → { [makeValue-modelValue]: [{ value, label }] }
  */
 
-export const VEHICLE_MAKES = [
+/** Vehicle categories shown in the picker. */
+export const VEHICLE_TYPES = [
+  { value: "car", label: "Car" },
+  { value: "bike", label: "Bike" },
+];
+
+const CAR_MAKES = [
   { value: "maruti-suzuki", label: "Maruti Suzuki" },
   { value: "hyundai", label: "Hyundai" },
   { value: "tata", label: "Tata" },
@@ -25,6 +31,40 @@ export const VEHICLE_MAKES = [
   { value: "mg", label: "MG" },
   { value: "nissan", label: "Nissan" },
 ];
+
+const BIKE_MAKES = [
+  { value: "hero", label: "Hero" },
+  { value: "honda-motorcycle", label: "Honda" },
+  { value: "bajaj", label: "Bajaj" },
+  { value: "tvs", label: "TVS" },
+  { value: "royal-enfield", label: "Royal Enfield" },
+  { value: "yamaha", label: "Yamaha" },
+  { value: "suzuki", label: "Suzuki" },
+  { value: "ktm", label: "KTM" },
+  { value: "jawa", label: "Jawa / Yezdi" },
+  { value: "ola-electric", label: "Ola Electric" },
+  { value: "ather", label: "Ather" },
+  { value: "triumph", label: "Triumph" },
+  { value: "harley-davidson", label: "Harley-Davidson" },
+  { value: "bmw-motorrad", label: "BMW Motorrad" },
+  { value: "kawasaki", label: "Kawasaki" },
+  { value: "revolt", label: "Revolt" },
+];
+
+/**
+ * Unified make list. `type` lets the picker show only cars or only bikes; a
+ * shared brand (Honda, Suzuki) keeps distinct values so saved selections never
+ * collide.
+ */
+export const VEHICLE_MAKES = [
+  ...CAR_MAKES.map((make) => ({ ...make, type: "car" })),
+  ...BIKE_MAKES.map((make) => ({ ...make, type: "bike" })),
+];
+
+/** Makes filtered by vehicle type. */
+export function getMakesByType(type) {
+  return VEHICLE_MAKES.filter((make) => make.type === type);
+}
 
 export const VEHICLE_MODELS = {
   "maruti-suzuki": [
@@ -144,10 +184,148 @@ export const VEHICLE_MODELS = {
     { value: "kicks", label: "Kicks" },
     { value: "micra", label: "Micra" },
   ],
+
+  // ── Bikes & scooters ──────────────────────────────────────────────
+  hero: [
+    { value: "splendor-plus", label: "Splendor Plus" },
+    { value: "hf-deluxe", label: "HF Deluxe" },
+    { value: "passion-pro", label: "Passion Pro" },
+    { value: "glamour", label: "Glamour" },
+    { value: "xtreme-160r", label: "Xtreme 160R" },
+    { value: "xpulse-200", label: "XPulse 200" },
+    { value: "destini-125", label: "Destini 125" },
+    { value: "maestro-edge-125", label: "Maestro Edge 125" },
+    { value: "pleasure-plus", label: "Pleasure+ 110" },
+    { value: "vida-v1", label: "Vida V1" },
+  ],
+  "honda-motorcycle": [
+    { value: "activa-6g", label: "Activa 6G" },
+    { value: "activa-125", label: "Activa 125" },
+    { value: "dio", label: "Dio" },
+    { value: "shine", label: "Shine" },
+    { value: "sp-125", label: "SP 125" },
+    { value: "unicorn", label: "Unicorn" },
+    { value: "hornet-20", label: "Hornet 2.0" },
+    { value: "cb350", label: "CB 350" },
+    { value: "cbr-250r", label: "CBR 250R" },
+    { value: "grazia", label: "Grazia 125" },
+    { value: "livo", label: "Livo" },
+    { value: "cd-110-dream", label: "CD 110 Dream" },
+  ],
+  bajaj: [
+    { value: "pulsar-125", label: "Pulsar 125" },
+    { value: "pulsar-150", label: "Pulsar 150" },
+    { value: "pulsar-ns200", label: "Pulsar NS200" },
+    { value: "pulsar-n250", label: "Pulsar N250" },
+    { value: "platina", label: "Platina" },
+    { value: "ct-100", label: "CT 100" },
+    { value: "discover-125", label: "Discover 125" },
+    { value: "dominar-400", label: "Dominar 400" },
+    { value: "avenger-220", label: "Avenger 220" },
+    { value: "chetak", label: "Chetak" },
+    { value: "freedom-125", label: "Freedom 125" },
+  ],
+  tvs: [
+    { value: "apache-rtr-160", label: "Apache RTR 160" },
+    { value: "apache-rtr-200", label: "Apache RTR 200" },
+    { value: "apache-rtr-310", label: "Apache RTR 310" },
+    { value: "jupiter", label: "Jupiter" },
+    { value: "ntorq-125", label: "NTORQ 125" },
+    { value: "raider-125", label: "Raider 125" },
+    { value: "sport", label: "Sport" },
+    { value: "star-city-plus", label: "Star City+" },
+    { value: "ronin", label: "Ronin" },
+    { value: "iqube", label: "iQube" },
+    { value: "xl100", label: "XL100" },
+  ],
+  "royal-enfield": [
+    { value: "classic-350", label: "Classic 350" },
+    { value: "bullet-350", label: "Bullet 350" },
+    { value: "hunter-350", label: "Hunter 350" },
+    { value: "meteor-350", label: "Meteor 350" },
+    { value: "himalayan-450", label: "Himalayan 450" },
+    { value: "interceptor-650", label: "Interceptor 650" },
+    { value: "continental-gt-650", label: "Continental GT 650" },
+    { value: "super-meteor-650", label: "Super Meteor 650" },
+    { value: "guerrilla-450", label: "Guerrilla 450" },
+  ],
+  yamaha: [
+    { value: "fz-s", label: "FZ-S" },
+    { value: "fzs-fi", label: "FZS-Fi" },
+    { value: "r15-v4", label: "R15 V4" },
+    { value: "mt-15", label: "MT-15" },
+    { value: "rayzr-125", label: "RayZR 125" },
+    { value: "fascino-125", label: "Fascino 125" },
+    { value: "aerox-155", label: "Aerox 155" },
+  ],
+  suzuki: [
+    { value: "access-125", label: "Access 125" },
+    { value: "burgman-street", label: "Burgman Street" },
+    { value: "gixxer-150", label: "Gixxer 150" },
+    { value: "gixxer-sf-250", label: "Gixxer SF 250" },
+    { value: "v-strom-sx", label: "V-Strom SX" },
+    { value: "avenis", label: "Avenis" },
+    { value: "swish", label: "Swish" },
+  ],
+  ktm: [
+    { value: "duke-200", label: "Duke 200" },
+    { value: "duke-250", label: "Duke 250" },
+    { value: "duke-390", label: "Duke 390" },
+    { value: "rc-200", label: "RC 200" },
+    { value: "rc-390", label: "RC 390" },
+    { value: "adventure-250", label: "Adventure 250" },
+    { value: "adventure-390", label: "Adventure 390" },
+  ],
+  jawa: [
+    { value: "jawa-42", label: "Jawa 42" },
+    { value: "jawa-350", label: "Jawa 350" },
+    { value: "yezdi-roadster", label: "Yezdi Roadster" },
+    { value: "yezdi-classic", label: "Yezdi Classic" },
+    { value: "yezdi-scrambler", label: "Yezdi Scrambler" },
+    { value: "42-bobber", label: "42 Bobber" },
+  ],
+  "ola-electric": [
+    { value: "s1-x", label: "S1 X" },
+    { value: "s1-air", label: "S1 Air" },
+    { value: "s1-pro", label: "S1 Pro" },
+    { value: "roadster-x", label: "Roadster X" },
+  ],
+  ather: [
+    { value: "450x", label: "450X" },
+    { value: "450s", label: "450S" },
+    { value: "rizta", label: "Rizta" },
+  ],
+  triumph: [
+    { value: "speed-400", label: "Speed 400" },
+    { value: "scrambler-400x", label: "Scrambler 400X" },
+    { value: "speed-twin-900", label: "Speed Twin 900" },
+    { value: "street-triple-765", label: "Street Triple 765" },
+  ],
+  "harley-davidson": [
+    { value: "x440", label: "X440" },
+    { value: "nightster", label: "Nightster" },
+    { value: "sportster-s", label: "Sportster S" },
+    { value: "fat-boy", label: "Fat Boy" },
+  ],
+  "bmw-motorrad": [
+    { value: "g-310-r", label: "G 310 R" },
+    { value: "g-310-gs", label: "G 310 GS" },
+    { value: "s-1000-rr", label: "S 1000 RR" },
+  ],
+  kawasaki: [
+    { value: "ninja-300", label: "Ninja 300" },
+    { value: "ninja-400", label: "Ninja 400" },
+    { value: "z650", label: "Z650" },
+    { value: "versys-650", label: "Versys 650" },
+  ],
+  revolt: [
+    { value: "rv400", label: "RV400" },
+    { value: "rv300", label: "RV300" },
+  ],
 };
 
-/** Common model years (2015 – 2025) */
-export const VEHICLE_YEARS = Array.from({ length: 11 }, (_, i) => {
+/** Common model years (2015 – 2026) */
+export const VEHICLE_YEARS = Array.from({ length: 12 }, (_, i) => {
   const year = 2015 + i;
   return { value: String(year), label: String(year) };
 });
