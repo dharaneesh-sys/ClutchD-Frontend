@@ -25,15 +25,17 @@ export function PieCenterShell({
 
   useEffect(() => {
     if (!animateEntrance) {
-      setFlowTotal(centerValue);
-      return;
+      const frame = requestAnimationFrame(() => setFlowTotal(centerValue));
+      return () => cancelAnimationFrame(frame);
     }
 
     if (!introStartedRef.current) {
       introStartedRef.current = true;
-      setFlowTotal(0);
       let innerRaf = 0;
       const outerRaf = requestAnimationFrame(() => {
+        // Reset inside the frame (never synchronously in the effect body),
+        // then start the entrance on the next frame.
+        setFlowTotal(0);
         innerRaf = requestAnimationFrame(() => setFlowTotal(centerValue));
       });
       return () => {
@@ -43,7 +45,8 @@ export function PieCenterShell({
       };
     }
 
-    setFlowTotal(centerValue);
+    const frame = requestAnimationFrame(() => setFlowTotal(centerValue));
+    return () => cancelAnimationFrame(frame);
   }, [animateEntrance, centerValue]);
 
   const data = useMemo(

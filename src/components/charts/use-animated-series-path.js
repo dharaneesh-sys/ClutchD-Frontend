@@ -62,10 +62,11 @@ export function useAnimatedSeriesPath({
 
     if (!shouldAnimate) {
       animatingRef.current = false;
-      setAnimatedPoints(null);
       displayedPointsRef.current = targetPoints;
       prevTransitionSignatureRef.current = transitionSignature;
-      return;
+      // Deferred so the effect body never sets state during the commit.
+      const frame = requestAnimationFrame(() => setAnimatedPoints(null));
+      return () => cancelAnimationFrame(frame);
     }
 
     if (prevTransitionSignatureRef.current === transitionSignature) {

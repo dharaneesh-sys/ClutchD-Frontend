@@ -234,7 +234,7 @@ export function Area({
       <SeriesHighlightLayer
         enabled={highlightEnabled}
         height={innerHeight}
-        pathRef={pathRef}
+        pathD={pathD}
         stroke={resolvedStroke}
         strokeWidth={strokeWidth} />
       {showMarkers && showSeriesContent ? (

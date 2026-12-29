@@ -3,6 +3,11 @@ import { create } from 'zustand';
 
 const STORAGE_KEY = 'clutchd_theme';
 
+function systemTheme() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light';
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
 function getInitialTheme() {
   if (typeof window !== 'undefined') {
     try {
@@ -27,8 +32,8 @@ function getInitialTheme() {
     }
   }
 
-  // Startup default is always light — explicit dark is applied only when stored.
-  return 'light';
+  // No explicit choice (or a cleared "system" choice): follow the OS.
+  return systemTheme();
 }
 
 const useThemeStoreZustand = create((set, get) => ({
@@ -47,8 +52,8 @@ const useThemeStoreZustand = create((set, get) => ({
 
   followSystemTheme: () => {
     try { localStorage.removeItem(STORAGE_KEY); } catch {}
-    // After clearing the explicit choice, fall back to light for startup consistency.
-    set({ theme: 'light' });
+    // Clearing the explicit choice re-enables the OS preference immediately.
+    set({ theme: systemTheme() });
   },
 }));
 

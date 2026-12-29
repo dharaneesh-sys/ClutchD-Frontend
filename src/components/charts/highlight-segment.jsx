@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { useId } from "react";
 
 export function HighlightSegment({
-  pathRef,
+  pathD,
   visible,
   stroke,
   strokeWidth,
@@ -12,7 +12,9 @@ export function HighlightSegment({
   width
 }) {
   const clipId = useId();
-  if (!(visible && pathRef.current)) {
+  // The rendered path geometry is passed in as a string; reading a ref during
+  // render is impure and broke the compiler rules.
+  if (!(visible && pathD)) {
     return null;
   }
   return (
@@ -25,7 +27,7 @@ export function HighlightSegment({
       <motion.path
         animate={{ opacity: 1 }}
         clipPath={`url(#${clipId})`}
-        d={pathRef.current.getAttribute("d") || ""}
+        d={pathD}
         exit={{ opacity: 0 }}
         fill="none"
         initial={{ opacity: 0 }}

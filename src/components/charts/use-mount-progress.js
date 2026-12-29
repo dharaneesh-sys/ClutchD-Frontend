@@ -12,7 +12,11 @@ export function useMountProgress(
 ) {
   const progress = useMotionValue(0);
   const transitionRef = useRef(enterTransition);
-  transitionRef.current = enterTransition;
+
+  // Keep the latest transition without writing the ref during render.
+  useEffect(() => {
+    transitionRef.current = enterTransition;
+  }, [enterTransition]);
 
   // replayKey intentionally retriggers enter when motion settings change
   // biome-ignore lint/correctness/useExhaustiveDependencies: replayKey

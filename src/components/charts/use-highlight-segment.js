@@ -1,6 +1,6 @@
 "use client";;
 import { useSpring } from "motion/react";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useChartConfig } from "./chart-config-context";
 import { useChartHover, useChartStable } from "./chart-context";
 import {
@@ -30,16 +30,19 @@ export function useHighlightSegment(
   const widthSpring = useSpring(0, highlightSpring);
 
   // Jump on inactive→active so the band appears at the hovered point instead
-  // of sliding in from x=0; ease on subsequent moves.
+  // of sliding in from x=0; ease on subsequent moves. Applied after render —
+  // driving MotionValues during render is impure and breaks the compiler rules.
   const wasActive = useRef(false);
-  if (bounds.isActive && !wasActive.current) {
-    xSpring.jump(bounds.x);
-    widthSpring.jump(bounds.width);
-  } else {
-    xSpring.set(bounds.x);
-    widthSpring.set(bounds.width);
-  }
-  wasActive.current = bounds.isActive;
+  useEffect(() => {
+    if (bounds.isActive && !wasActive.current) {
+      xSpring.jump(bounds.x);
+      widthSpring.jump(bounds.width);
+    } else {
+      xSpring.set(bounds.x);
+      widthSpring.set(bounds.width);
+    }
+    wasActive.current = bounds.isActive;
+  }, [bounds.isActive, bounds.x, bounds.width, xSpring, widthSpring]);
 
   return { xSpring, widthSpring, isActive: bounds.isActive };
 }

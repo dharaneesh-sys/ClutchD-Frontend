@@ -1,9 +1,10 @@
 "use client";;
 import { motion } from "motion/react";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { useChart, useChartStable } from "./chart-context";
+import { usePortalContainer } from "./use-portal-container";
 
 function BarXAxisLabel({
   label,
@@ -49,14 +50,9 @@ function BarXAxisLabel({
 
 export function BarXAxis(props) {
   const { containerRef, barScale } = useChartStable();
-  const [mounted, setMounted] = useState(false);
+  const container = usePortalContainer(containerRef);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const container = containerRef.current;
-  if (!(mounted && container)) {
+  if (!container) {
     return null;
   }
 

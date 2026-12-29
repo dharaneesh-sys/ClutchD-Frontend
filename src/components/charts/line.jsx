@@ -261,7 +261,7 @@ export function Line({
       <SeriesHighlightLayer
         enabled={effectiveShowHighlight}
         height={innerHeight}
-        pathRef={pathRef}
+        pathD={pathD}
         stroke={stroke}
         strokeWidth={strokeWidth} />
       <LineLoadingOverlays

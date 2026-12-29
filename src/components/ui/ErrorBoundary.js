@@ -63,3 +63,23 @@ export class ErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
+
+/**
+ * Compact in-page fallback for a dashboard tab panel.
+ *
+ * A tab that throws must not unmount the page that owns the bottom tab bar —
+ * otherwise the navigation disappears and cannot come back without a reload.
+ * Pair with `key={activeTab}` on the boundary so switching tabs retries.
+ */
+export function TabErrorFallback({ message = "This section couldn't load." }) {
+  return (
+    <div
+      role="alert"
+      className="flex flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-card)] px-6 py-10 text-center"
+    >
+      <AlertTriangle size={24} aria-hidden="true" className="text-[var(--danger)]" />
+      <p className="text-sm font-medium text-[var(--foreground)]">{message}</p>
+      <p className="text-xs text-[var(--text-muted)]">Switch to another tab and back to retry.</p>
+    </div>
+  );
+}

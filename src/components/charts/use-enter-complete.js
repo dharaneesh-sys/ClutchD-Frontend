@@ -1,5 +1,5 @@
 "use client";;
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 
 /**
  * Returns true once a mount-progress MotionValue reaches 1.
@@ -7,20 +7,11 @@ import { useEffect, useState } from "react";
  * enter completes — drops per-frame subscriptions during pan/hover.
  */
 export function useEnterComplete(mountProgress) {
-  const [complete, setComplete] = useState(() => mountProgress.get() >= 1);
-
-  useEffect(() => {
-    if (mountProgress.get() >= 1) {
-      setComplete(true);
-      return;
-    }
-
-    return mountProgress.on("change", (value) => {
-      if (value >= 1) {
-        setComplete(true);
-      }
-    });
-  }, [mountProgress]);
-
-  return complete;
+  // Subscribe to the MotionValue instead of mirroring it in state inside an
+  // effect — React's external-store primitive is exactly this shape.
+  return useSyncExternalStore(
+    (onChange) => mountProgress.on("change", onChange),
+    () => mountProgress.get() >= 1,
+    () => false
+  );
 }

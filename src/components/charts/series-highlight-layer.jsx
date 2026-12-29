@@ -14,7 +14,7 @@ import { useHighlightSegment } from "./use-highlight-segment";
 export function SeriesHighlightLayer({
   enabled,
   height,
-  pathRef,
+  pathD,
   stroke,
   strokeWidth
 }) {
@@ -23,7 +23,7 @@ export function SeriesHighlightLayer({
   return (
     <HighlightSegment
       height={height}
-      pathRef={pathRef}
+      pathD={pathD}
       stroke={stroke}
       strokeWidth={strokeWidth}
       visible={enabled && isActive && isLoaded}

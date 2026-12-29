@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { resolveMediaUrl } from "@/lib/mediaUrl";
-import { Check, CheckCheck, ImageIcon } from "lucide-react";
+import { Check, CheckCheck, Clock3, ImageIcon } from "lucide-react";
 
 // CheckDouble is CheckCheck in lucide-react
 const CheckDouble = CheckCheck;
@@ -78,8 +78,10 @@ export function ChatBubble({ message, isOwn }) {
       >
         <span className="text-[10px] text-text-dim">{time}</span>
         {isOwn && (
-          <span className="text-[10px] text-text-dim">
-            {message.readAt ? (
+          <span className="text-[10px] text-text-dim" aria-label={message.pending ? "Sending" : undefined}>
+            {message.pending ? (
+              <Clock3 size={11} className="text-text-dim" />
+            ) : message.readAt ? (
               <CheckDouble size={12} className="text-primary-light" />
             ) : (
               <Check size={12} className="text-text-dim" />

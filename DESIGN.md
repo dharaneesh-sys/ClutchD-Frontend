@@ -412,7 +412,7 @@ Enforcement: `grep -rn "btn-glow\|hover-glow\|#8b5cf6\|stone-\|zinc-\|lime\|teal
 
 ## D5. Glass 2-variant spec (LOCKED)
 
-> **SUPERSEDED (2026-10-25):** Both glass-lux variants are banned; glass is restricted to bottom nav, modal/sheet, map controls and splash (§0.2), and the flat card is the default.
+> **SUPERSEDED (2026-10-25):** Both glass-lux variants are banned; glass is restricted to modal/sheet, map controls and splash (§0.2; the bottom nav is now opaque so content cannot bleed through its labels), and the flat card is the default.
 
 Exactly two glass variants exist. Everything else is deprecated.
 
@@ -676,7 +676,7 @@ M3 state-layer opacities over the content color: hover 8%, focus 12%, pressed 12
 
 ### D15.4 Component specs for kept components (LOCKED)
 
-1. Navigation bar (BottomNav + DashboardTabBar, M3 nav-bar role): bar height stays `h-16`/`h-14` + safe-area inset (D11 density; ≈80dp M3 bar height WITH insets, see C2). Active destination gets an active-indicator pill (`rounded-full`, `bg-surface-soft` = `primary-container` role, `text-primary` icon+label) per M3 active-indicator spec (M3: 64x32 pill). Inactive destinations use `text-text-muted` (`on-surface-variant`). Badge (cart dot) is M3 badge role: `bg-danger`, white 10px bold, `99+` cap.
+1. Navigation bar (BottomNav + DashboardTabBar, M3 nav-bar role): bar height stays `h-16`/`h-14` + safe-area inset (D11 density; ≈80dp M3 bar height WITH insets, see C2). Active destination gets an active-indicator pill (`rounded-full`, a 13% `primary` tint over the bar surface, `text-primary` icon+label) per M3 active-indicator spec (M3: 64x32 pill). Inactive destinations use `text-text-muted` (`on-surface-variant`). Badge (cart dot) is M3 badge role: `bg-danger`, white 10px bold, `99+` cap.
 2. Tabs (DashboardTabBar controlled/link modes, M3 tabs role): active tab carries the 3dp indicator bar (`w-6 h-0.5 rounded-full bg-primary`, M3 active-indicator-line height) plus `bg-surface-soft` pill. `aria-current="page"` on active tab is mandatory (M3 selection semantics + D9.4).
 3. Cards (M3 elevated / filled / outlined mapped to 2 glass variants, D5): M3 elevated (surface + level-1, no border) and M3 filled (`surface-container-highest`, no elevation) BOTH map to `glass-lux` default. M3 outlined (surface + `outline-variant` border) maps to `glass-lux` with `glass-lux-border-accent` border. The outlined distinction is a border treatment, never a third variant (variance dial, C3).
 4. FAB rules + collision fix: at most one FAB per screen, for the single primary action only (M3 FAB role, container L 16dp = `rounded-2xl`). FAB sits end-aligned with 16dp margins and clears nav chrome: bottom offset = nav-bar height + safe-area + 16dp. FAB is forbidden on screens where it would collide with BottomNav, DashboardTabBar, the Menu popover, bottom sheets, or the SOS row (this codifies the FAB collision fix). Extended FAB labels use `label-2` Onest, never serif.

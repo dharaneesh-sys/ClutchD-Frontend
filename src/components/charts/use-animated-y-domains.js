@@ -113,17 +113,31 @@ export function useAnimatedYDomains(
   const reducedMotion = useReducedMotion();
   const destinationByAxis = resolveAnimatedYDestinationDomains(chartPhase, skeletonByAxis, targetByAxis);
   const destinationRef = useRef(destinationByAxis);
-  destinationRef.current = destinationByAxis;
   const skeletonRef = useRef(skeletonByAxis);
-  skeletonRef.current = skeletonByAxis;
   const targetRef = useRef(targetByAxis);
-  targetRef.current = targetByAxis;
 
   const [animatedByAxis, setAnimatedByAxis] = useState(destinationByAxis);
   const animatedRef = useRef(animatedByAxis);
   const prevPhaseRef = useRef(chartPhase);
   const onSettledRef = useRef(onSettled);
-  onSettledRef.current = onSettled;
+
+  // Latest-value refs are updated after commit (never during render). The
+  // phase effect below is declared last, so it always sees these new values.
+  useEffect(() => {
+    destinationRef.current = destinationByAxis;
+  }, [destinationByAxis]);
+
+  useEffect(() => {
+    skeletonRef.current = skeletonByAxis;
+  }, [skeletonByAxis]);
+
+  useEffect(() => {
+    targetRef.current = targetByAxis;
+  }, [targetByAxis]);
+
+  useEffect(() => {
+    onSettledRef.current = onSettled;
+  }, [onSettled]);
 
   useEffect(() => {
     animatedRef.current = animatedByAxis;

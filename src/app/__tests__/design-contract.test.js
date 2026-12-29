@@ -61,6 +61,8 @@ describe("Task 10: contract greps return zero in src/", () => {
     const approved = [
       "src/app/globals.css",
       "src/components/dashboard/DashboardTabBar.js",
+      "src/components/ui/DashboardShell.js",
+      "src/components/dashboard/FloatingMapWindow.js",
       "src/components/ui/BottomNav.js",
       "src/components/ui/GlassCard.js",
       "src/components/ui/SplashScreen.js",

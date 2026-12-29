@@ -8,6 +8,7 @@ import { ToastProvider } from "@/components/ui/ToastProvider";
 import { BackButtonHandler } from "@/components/ui/BackButtonHandler";
 import { PushInit } from "@/components/ui/PushInit";
 import { PushPermissionBanner } from "@/components/ui/PushPermissionBanner";
+import { NativeShell } from "@/components/ui/NativeShell";
 import DynamicI18nProvider from "@/lib/i18n/DynamicI18nProvider";
 
 const onest = Onest({
@@ -61,7 +62,7 @@ export default function RootLayout({ children }) {
             __html: `
               (function() {
                 var t = localStorage.getItem('clutchd_theme');
-                var isDark = t === 'dark';
+                var isDark = t === 'dark' || (t !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
                 document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
                 document.documentElement.classList.toggle('dark', isDark);
               })();
@@ -103,6 +104,7 @@ export default function RootLayout({ children }) {
             Skip to main content
           </a>
           <ThemeProvider>
+            <NativeShell />
             <AuthInit />
             <PushInit />
             <PushPermissionBanner />

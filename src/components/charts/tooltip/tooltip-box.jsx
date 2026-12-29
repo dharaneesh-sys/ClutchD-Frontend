@@ -1,25 +1,23 @@
 "use client";;
 import { motion, useSpring } from "motion/react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { useChartConfig } from "../chart-config-context";
 import { chartCssVars } from "../chart-context";
+import { usePortalContainer } from "../use-portal-container";
+
+// Coarse first-paint size. The real tooltip is measured in a layout effect
+// before paint; keeping the guess at module scope keeps render pure.
+const GUESS_TOOLTIP_WIDTH = 180;
+const GUESS_TOOLTIP_HEIGHT = 80;
 
 // Inner-only-on-visible so `useSpring` initializes at the cursor's actual x/y
 // instead of (0, 0) on first hover.
 export function TooltipBox(props) {
-  const [mounted, setMounted] = useState(false);
+  const container = usePortalContainer(props.containerRef);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const container = props.containerRef.current;
-  if (!(mounted && container)) {
-    return null;
-  }
-  if (!props.visible) {
+  if (!container || !props.visible) {
     return null;
   }
   return <TooltipBoxInner {...props} container={container} />;
@@ -47,46 +45,40 @@ function TooltipBoxInner({
   const effectiveSpring = springConfig ?? tooltipBoxSpring;
 
   const tooltipRef = useRef(null);
-  const tooltipWidthRef = useRef(180);
-  const tooltipHeightRef = useRef(80);
-  const [staticPosition, setStaticPosition] = useState({ left: x, top: y });
+  // Measured size is only read inside the layout effect below.
+  const tooltipWidthRef = useRef(GUESS_TOOLTIP_WIDTH);
+  const tooltipHeightRef = useRef(GUESS_TOOLTIP_HEIGHT);
 
-  const tw = tooltipWidthRef.current;
-  const th = tooltipHeightRef.current;
-  const shouldFlipX = x + tw + offset > containerWidth;
-  const targetX = shouldFlipX ? x - offset - tw : x + offset;
-  const targetY = Math.max(offset, Math.min(y - th / 2, containerHeight - th - offset));
+  // Pure first-paint estimate (the panel fades in, and the layout effect
+  // corrects the real position before paint).
+  const initialFlip = x + GUESS_TOOLTIP_WIDTH + offset > containerWidth;
+  const initialX = (flippedOverride ?? initialFlip)
+    ? x - offset - GUESS_TOOLTIP_WIDTH
+    : x + offset;
+  const initialY = Math.max(
+    offset,
+    Math.min(y - GUESS_TOOLTIP_HEIGHT / 2, containerHeight - GUESS_TOOLTIP_HEIGHT - offset)
+  );
 
-  const animatedLeft = useSpring(targetX, effectiveSpring);
-  const animatedTop = useSpring(targetY, effectiveSpring);
-
-  if (animate && leftOverride === undefined) {
-    animatedLeft.set(targetX);
-  }
-  if (animate && topOverride === undefined) {
-    animatedTop.set(targetY);
-  }
+  const animatedLeft = useSpring(leftOverride ?? initialX, effectiveSpring);
+  const animatedTop = useSpring(topOverride ?? initialY, effectiveSpring);
 
   useLayoutEffect(() => {
-    if (!tooltipRef.current) {
+    const el = tooltipRef.current;
+    if (!el) {
       return;
     }
-    const el = tooltipRef.current;
-    const w = el.offsetWidth;
-    const h = el.offsetHeight;
-    if (w > 0) {
-      tooltipWidthRef.current = w;
-    }
-    if (h > 0) {
-      tooltipHeightRef.current = h;
-    }
-    const w2 = tooltipWidthRef.current;
-    const h2 = tooltipHeightRef.current;
-    const flip = x + w2 + offset > containerWidth;
-    const tx = flip ? x - offset - w2 : x + offset;
-    const ty = Math.max(offset, Math.min(y - h2 / 2, containerHeight - h2 - offset));
+    const w = el.offsetWidth || GUESS_TOOLTIP_WIDTH;
+    const h = el.offsetHeight || GUESS_TOOLTIP_HEIGHT;
+    tooltipWidthRef.current = w;
+    tooltipHeightRef.current = h;
+    const flip = x + w + offset > containerWidth;
+    const tx = flip ? x - offset - w : x + offset;
+    const ty = Math.max(offset, Math.min(y - h / 2, containerHeight - h - offset));
     if (!animate) {
-      setStaticPosition({ left: tx, top: ty });
+      // Static mode: position the node directly, before paint.
+      el.style.left = `${tx}px`;
+      el.style.top = `${ty}px`;
       return;
     }
     if (leftOverride === undefined) {
@@ -108,21 +100,9 @@ function TooltipBoxInner({
     animatedTop,
   ]);
 
-  const prevFlipRef = useRef(shouldFlipX);
-  const [flipKey, setFlipKey] = useState(0);
-
-  useEffect(() => {
-    if (prevFlipRef.current !== shouldFlipX) {
-      setFlipKey((k) => k + 1);
-      prevFlipRef.current = shouldFlipX;
-    }
-  }, [shouldFlipX]);
-
-  const finalLeft = animate
-    ? (leftOverride ?? animatedLeft)
-    : staticPosition.left;
-  const finalTop = animate ? (topOverride ?? animatedTop) : staticPosition.top;
-  const isFlipped = flippedOverride ?? shouldFlipX;
+  const finalLeft = animate ? (leftOverride ?? animatedLeft) : (leftOverride ?? initialX);
+  const finalTop = animate ? (topOverride ?? animatedTop) : (topOverride ?? initialY);
+  const isFlipped = flippedOverride ?? initialFlip;
   const transformOrigin = isFlipped ? "right top" : "left top";
 
   const panelClassName = cn(
@@ -144,7 +124,7 @@ function TooltipBoxInner({
     return createPortal(<div
       className={cn("pointer-events-none absolute z-50", className)}
       ref={tooltipRef}
-      style={{ left: staticPosition.left, top: staticPosition.top }}>
+      style={{ left: finalLeft, top: finalTop }}>
       <div className={panelClassName} style={panelStyleResolved}>
         {children}
       </div>
@@ -163,7 +143,7 @@ function TooltipBoxInner({
       animate={{ scale: 1, opacity: 1, x: 0 }}
       className={panelClassName}
       initial={{ scale: 0.85, opacity: 0, x: isFlipped ? 20 : -20 }}
-      key={flipKey}
+      key={isFlipped ? "flipped" : "default"}
       style={panelStyleResolved}
       transition={{ type: "spring", stiffness: 300, damping: 25 }}>
       {children}

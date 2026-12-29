@@ -47,6 +47,14 @@ export function ChatPanel({ jobId, otherUserName, otherUserRole, onClose }) {
 
   useEffect(() => { markConversationRead(jobId); }, [jobId]);
 
+  // A dropped socket recovers on its own; pull anything the other side sent
+  // while we were offline as soon as it reconnects.
+  useEffect(() => {
+    const onReopen = () => { fetchHistory(jobId); };
+    window.addEventListener("clutchd:ws-open", onReopen);
+    return () => window.removeEventListener("clutchd:ws-open", onReopen);
+  }, [jobId, fetchHistory]);
+
   useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
@@ -62,6 +70,7 @@ export function ChatPanel({ jobId, otherUserName, otherUserRole, onClose }) {
     if (!trimmed) return;
     sendChatMessage(jobId, trimmed, null);
     setInputValue("");
+    requestAnimationFrame(() => inputRef.current?.focus());
   }, [inputValue, jobId]);
 
   const handleKeyDown = useCallback((e) => {
@@ -138,7 +147,7 @@ export function ChatPanel({ jobId, otherUserName, otherUserRole, onClose }) {
                   {ROLE_BADGE[otherUserRole] || otherUserRole}
                 </span>
               </div>
-              <p className="text-[11px] text-text-[var(--text-muted)] truncate">
+              <p className="text-[11px] text-[var(--text-muted)] truncate">
                 {jobId ? `Job #${jobId.slice(0, 8)}` : ""}
               </p>
             </div>
@@ -158,7 +167,7 @@ export function ChatPanel({ jobId, otherUserName, otherUserRole, onClose }) {
         >
           {loading ? (
             <div className="flex items-center justify-center py-12">
-              <Loader2 size={20} className="animate-spin text-text-[var(--text-muted)]" />
+              <Loader2 size={20} className="animate-spin text-[var(--text-muted)]" />
             </div>
           ) : messages.length === 0 ? (
             <p className="text-[var(--text-muted)] text-sm text-center py-8">

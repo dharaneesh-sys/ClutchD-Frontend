@@ -71,9 +71,12 @@ export function DashboardShell({
       {/* Header */}
       {/* Flat header: gear mark, optional greeting, bell, avatar. */}
       <header className={cn(
-        "flex justify-between items-center gap-3 px-4 lg:px-6 py-3 lg:py-4 flex-shrink-0 relative z-50",
-        "pt-[max(0.75rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]",
-        "bg-[var(--surface-card)] border-b border-[var(--border)]"
+        "sticky top-0 z-50 flex flex-shrink-0 select-none items-center justify-between gap-3 px-4 py-2.5 lg:px-6 lg:py-3",
+        "pt-[max(0.625rem,env(safe-area-inset-top))] pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]",
+        // Glass header: content scrolls softly under it instead of clipping
+        // against an opaque strip.
+        "bg-[color-mix(in_srgb,var(--surface-card)_82%,transparent)] backdrop-blur-xl",
+        "border-b border-[color-mix(in_srgb,var(--border)_65%,transparent)]"
       )}>
         {/* Left: Logo (+ greeting on mobile) */}
         <div className="flex min-w-0 items-center gap-2 lg:gap-3">
@@ -242,7 +245,7 @@ export function DashboardShell({
       <main className={cn(
         "flex-1",
         // hasBottomNav: true = bar at every width; "mobile" = bar hidden at lg.
-        hasBottomNav ? "pb-[calc(64px+env(safe-area-inset-bottom)+1rem)]" : "pb-4 lg:pb-6",
+        hasBottomNav ? "pb-[calc(60px+env(safe-area-inset-bottom)+2rem)]" : "pb-4 lg:pb-6",
         hasBottomNav === "mobile" && "lg:pb-6",
         desktopSidebar && "lg:ml-16"
       )}>

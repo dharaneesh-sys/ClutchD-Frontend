@@ -1,8 +1,9 @@
 "use client";;
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { useChart, useChartStable } from "./chart-context";
+import { usePortalContainer } from "./use-portal-container";
 import { shortDateFmt } from "./chart-formatters";
 import { DEFAULT_Y_DOMAIN_TWEEN_MS } from "./chart-phase";
 import { LINE_LOADING_PULSE_EASE } from "./line-loading-timing";
@@ -459,14 +460,9 @@ function appendProjectionTailTicks(ticks, data, xAccessor, xScale, marginLeft, m
 
 export function XAxis(props) {
   const { containerRef } = useChartStable();
-  const [mounted, setMounted] = useState(false);
+  const container = usePortalContainer(containerRef);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const container = containerRef.current;
-  if (!(mounted && container)) {
+  if (!container) {
     return null;
   }
 

@@ -18,6 +18,10 @@ import {
 import { ChartProvider } from "./chart-context";
 import { isGradientDefComponent, isPatternDefComponent } from "./chart-defs";
 import { shortDateFmt } from "./chart-formatters";
+
+// A stable render epoch: calling Date.now() during render is impure, and the
+// fake time scale only needs a consistent relative window for compatibility.
+const FAKE_TIME_EPOCH = Date.now();
 import { DEFAULT_CHART_LIFECYCLE, resolveRestingChartPhase } from "./chart-phase";
 import { BarLoadingSkeleton } from "./loading-sweep";
 import { extractReferenceAreaConfigs } from "./reference-area-config";
@@ -256,7 +260,7 @@ const ChartCore = memo(function ChartCore({
 
   // Create a fake time scale for compatibility with ChartContext
   const fakeTimeScale = useMemo(() => {
-    const now = Date.now();
+    const now = FAKE_TIME_EPOCH;
     const start = now - data.length * 24 * 60 * 60 * 1000;
     const scale = {
       ...categoryScale,

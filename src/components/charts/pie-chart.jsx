@@ -172,11 +172,15 @@ const PieChartCore = memo(function PieChartCore({
     if (geometryScrubbing) {
       return;
     }
-    setIsLoaded(false);
+    // Defer the reset one frame so the effect body itself never sets state.
+    const frame = requestAnimationFrame(() => setIsLoaded(false));
     const timer = setTimeout(() => {
       setIsLoaded(true);
     }, 100);
-    return () => clearTimeout(timer);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
   }, [enterTransition, enterStaggerScale, geometryScrubbing]);
 
   // Separate children into categories

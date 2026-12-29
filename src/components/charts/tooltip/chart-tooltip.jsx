@@ -1,7 +1,8 @@
 "use client";;
 import { motion, useSpring } from "motion/react";
-import { memo, useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
+import { usePortalContainer } from "../use-portal-container";
 import { resolveTooltipBoxMotion, useChartConfig } from "../chart-config-context";
 import { chartCssVars, useChart, useChartStable } from "../chart-context";
 import { weekdayDateFmt } from "../chart-formatters";
@@ -268,15 +269,9 @@ const ChartTooltipInner = memo(function ChartTooltipInner({
 
 export function ChartTooltip(props) {
   const { containerRef } = useChartStable();
-  const [mounted, setMounted] = useState(false);
+  const container = usePortalContainer(containerRef);
 
-  // Only render portals on client side after mount
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  const container = containerRef.current;
-  if (!(mounted && container)) {
+  if (!container) {
     return null;
   }
 
