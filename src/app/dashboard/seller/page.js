@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
@@ -22,6 +22,7 @@ import { SalesList } from "@/components/marketplace/SalesList";
 import { NAVIGATION_EVENT } from "@/lib/navigation";
 import { formatCurrency } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 
 const VALID_TABS = ["dashboard", "listings", "sales"];
 
@@ -72,6 +73,11 @@ export default function SellerDashboardPage() {
     }
   }, [_hydrated, isAuthenticated, fetchMyListings, fetchSellerSales]);
 
+  const refreshSellerData = useCallback(
+    () => Promise.all([fetchMyListings(), fetchSellerSales()]),
+    [fetchMyListings, fetchSellerSales]
+  );
+
   const stats = useMemo(() => {
     const total = sellerProducts.length;
     const inStock = sellerProducts.filter((p) => p.availability !== false).length;
@@ -107,6 +113,7 @@ export default function SellerDashboardPage() {
       sidebar={sidebarItems}
     >
       <div className="flex-1 pb-4 lg:pb-6">
+        <PullToRefresh onRefresh={refreshSellerData}>
         {activeTab === "dashboard" && (
           <div className="space-y-4 lg:space-y-6">
             {/* Welcome + quick actions */}
@@ -212,6 +219,7 @@ export default function SellerDashboardPage() {
         )}
 
         {activeTab === "sales" && <SalesList />}
+        </PullToRefresh>
       </div>
     </DashboardShell>
   );

@@ -16,9 +16,16 @@ import { useAuthStore } from "@/store/authStore";
 import { useTrackingStore } from "@/store/trackingStore";
 import { Briefcase, X, MessageSquare, Power, MapPin, Wallet, History, LifeBuoy, CheckCircle2 } from "lucide-react";
 import { DashboardShell } from "@/components/ui/DashboardShell";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
+
+const FloatingMapWindow = dynamic(
+  () => import("@/components/dashboard/FloatingMapWindow").then((m) => ({ default: m.FloatingMapWindow })),
+  { ssr: false }
+);
 import { PartnerHome } from "@/components/partner/PartnerHome";
 import { ProviderHistory } from "@/components/partner/ProviderHistory";
 import { useProviderOverview } from "@/hooks/useProviderOverview";
+import { useKeepAwake } from "@/hooks/useKeepAwake";
 import { money } from "@/components/partner/format";
 import {
   DashboardTabBar,
@@ -32,7 +39,9 @@ import { PartnerBilling } from "@/components/partner/PartnerBilling";
 import { ChatPanel } from "@/components/ui/ChatPanel";
 import SplashScreen from "@/components/ui/SplashScreen";
 import { NAVIGATION_EVENT } from "@/lib/navigation";
+import { FOCUS_OFFER_EVENT, PENDING_FOCUS_KEY } from "@/lib/push/deepLink";
 import { Modal } from "@/components/ui/Modal";
+import { ErrorBoundary, TabErrorFallback } from "@/components/ui/ErrorBoundary";
 
 const NavigationMap = dynamic(
   () => import("../../../components/dashboard/MapView"),
@@ -55,6 +64,37 @@ export default function MechanicDashboard() {
     return resolveTab(MECHANIC_TABS, t, TAB_ALIASES.mechanic);
   });
   const [jobsPanelOpen, setJobsPanelOpen] = useState(true);
+  // Notification taps land on /dashboard/mechanic?offerId=... (cold start) or
+  // dispatch FOCUS_OFFER_EVENT (app already open). Both highlight the offer.
+  const [focusOfferId, setFocusOfferId] = useState(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("offerId");
+      const stored = window.sessionStorage.getItem(PENDING_FOCUS_KEY);
+      if (stored) window.sessionStorage.removeItem(PENDING_FOCUS_KEY);
+      return fromUrl || stored || null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    const onFocusOffer = (event) => {
+      const offerId = event?.detail?.offerId;
+      if (!offerId) return;
+      try { window.sessionStorage.removeItem(PENDING_FOCUS_KEY); } catch { /* ignore */ }
+      setActiveTab("home");
+      setJobsPanelOpen(true);
+      setFocusOfferId(offerId);
+    };
+    window.addEventListener(FOCUS_OFFER_EVENT, onFocusOffer);
+    return () => window.removeEventListener(FOCUS_OFFER_EVENT, onFocusOffer);
+  }, []);
+
+  // The floating map only exists while a route is active; otherwise it is
+  // just a second, redundant map over the dashboard.
+  const navigationActive = useTrackingStore((s) => s.navigationTarget != null);
 
   useEffect(() => {
     if (_hydrated && !isAuthenticated) {
@@ -109,6 +149,19 @@ export default function MechanicDashboard() {
   const [chatOtherName, setChatOtherName] = useState("Customer");
   const overview = useProviderOverview();
 
+  // Once a job leaves the active queue (completed/cancelled/deleted) its chat
+  // goes with it — the conversation stays stored, the FAB does not. Derived,
+  // not an effect, so the bar and panel disappear in the same render.
+  const activeChatJobId =
+    chatJobId &&
+    Array.isArray(overview.activeJobs) &&
+    !overview.activeJobs.some((job) => job.id === chatJobId)
+      ? null
+      : chatJobId;
+
+  // Turn-by-turn navigation is useless if the screen dims and locks.
+  useKeepAwake(activeTab === "navigation");
+
   if (!_hydrated) {
     return <SplashScreen />;
   }
@@ -132,6 +185,10 @@ export default function MechanicDashboard() {
       <div className="flex-1 pb-4 lg:pb-6 space-y-6">
         <PartnerTabStrip tabs={MECHANIC_TABS} active={activeTab} onSelect={setActiveTab} />
 
+        {/* key={activeTab}: a crashed tab is retried when the mechanic comes
+            back to it, and the boundary keeps the bottom bar mounted. */}
+        <PullToRefresh onRefresh={overview.reload} disabled={activeTab === "navigation"}>
+        <ErrorBoundary key={activeTab} fallback={<TabErrorFallback />}>
         {activeTab === "home" && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6">
             <div className="lg:col-span-7 flex flex-col gap-5">
@@ -152,7 +209,7 @@ export default function MechanicDashboard() {
                   { icon: LifeBuoy, label: "Support", onClick: () => setActiveTab("support") },
                 ]}
               />
-              <IncomingJobs onChat={openChat} />
+              <IncomingJobs onChat={openChat} focusOfferId={focusOfferId} />
             </div>
             <div className="lg:col-span-5 flex flex-col gap-4 lg:gap-6">
               <ProfileEditor />
@@ -175,7 +232,7 @@ export default function MechanicDashboard() {
                   </button>
                 </div>
                 <div className="overflow-y-auto p-3 custom-scrollbar">
-                  <IncomingJobs onChat={openChat} />
+                  <IncomingJobs onChat={openChat} focusOfferId={focusOfferId} />
                 </div>
               </div>
             </div>
@@ -199,15 +256,17 @@ export default function MechanicDashboard() {
         )}
 
         {activeTab === "support" && <PartnerSupport />}
+        </ErrorBoundary>
+        </PullToRefresh>
 
       </div>
 
       {/* ── Chat button (appears when a job is active) ──────────────── */}
-      {chatJobId && (
+      {activeChatJobId && (
         <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom)+16px)] lg:bottom-6 right-4 lg:right-6 z-[800] flex flex-col items-end gap-3">
           {chatOpen && (
             <ChatPanel
-              jobId={chatJobId}
+              jobId={activeChatJobId}
               otherUserName={chatOtherName}
               otherUserRole="customer"
               onClose={() => setChatOpen(false)}
@@ -229,6 +288,15 @@ export default function MechanicDashboard() {
         onSelect={setActiveTab}
         className="lg:hidden"
       />
+
+      {/* Live navigation stays on screen — draggable, bottom-right — while a
+          route is active and the mechanic works in any tab other than full
+          Navigation. No active route, no floating map. */}
+      {activeTab !== "navigation" && navigationActive && (
+        <FloatingMapWindow role="mechanic" onExpand={() => setActiveTab("navigation")}>
+          <NavigationMap role="mechanic" compact />
+        </FloatingMapWindow>
+      )}
     </DashboardShell>
   );
 }

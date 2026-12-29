@@ -10,7 +10,14 @@ const apiMock = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), patch: vi.fn(),
 vi.mock("@/lib/api", () => ({ default: apiMock }));
 vi.mock("@/components/ui/ToastProvider", () => ({ useToast: () => ({ error: vi.fn(), success: vi.fn() }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("@/components/charts/area-chart", () => ({ AreaChart: ({ children }) => <div data-testid="chart">{children}</div>, Area: () => null }));
+const chartMock = vi.hoisted(() => ({ calls: [] }));
+vi.mock("@/components/charts/area-chart", () => ({
+  AreaChart: (props) => {
+    chartMock.calls.push(props);
+    return <div data-testid="chart">{props.children}</div>;
+  },
+  Area: () => null,
+}));
 
 import { deriveStats } from "@/hooks/useProviderOverview";
 import { PartnerHome } from "../PartnerHome";
@@ -24,6 +31,7 @@ const today = new Date().toISOString().slice(0, 10);
 
 beforeEach(() => {
   for (const f of Object.values(apiMock)) f.mockReset();
+  chartMock.calls.length = 0;
 });
 
 describe("overview stats (task 20)", () => {
@@ -183,6 +191,14 @@ describe("PartnerQueue wiring (tasks 21-23)", () => {
 });
 
 describe("earnings + history (task 24)", () => {
+  it("charts earnings on the ISO date field, never the weekday label", () => {
+    // Regression: xDataKey="name" made the chart do new Date("Mon") →
+    // RangeError: Invalid time value, which unmounted the mechanic dashboard
+    // and removed the bottom navigation for good.
+    render(<EarningsChart earnings={{ total: 900, data: [{ name: "Mon", earnings: 540, date: "2026-10-26" }] }} />);
+    expect(chartMock.calls.at(-1)?.xDataKey).toBe("date");
+  });
+
   it("earnings shows the real total, chart and breakdown rows", () => {
     render(<EarningsChart earnings={{ total: 900, data: [{ name: "Mon", earnings: 540, date: "2026-10-26" }] }} />);
     expect(screen.getByTestId("earnings-total")).toHaveTextContent("₹900");

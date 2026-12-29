@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Navigation, Wrench, IndianRupee, Banknote, MessageSquare, MapPin, Clock, Calendar } from "lucide-react";
+import { Navigation, Wrench, IndianRupee, Banknote, MessageSquare, MapPin, Clock, Calendar, Check } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { Button } from "@/components/ui/Button";
 import { StatusPill } from "@/components/ui/StatusPill";
@@ -20,7 +21,7 @@ function Field({ icon: Icon, label, value }) {
 }
 
 /** Pending offer from GET /providers/offers. Price/schedule/distance are not in the payload → "—". */
-export function OfferCard({ offer, onAccept, onDecline, busy = false }) {
+export function OfferCard({ offer, onAccept, onDecline, busy = false, accepted = false, focused = false }) {
   const job = offer.job || {};
   const expiresMs = offer.expiresAt ? new Date(offer.expiresAt).getTime() : null;
   const [now, setNow] = useState(() => Date.now());
@@ -31,11 +32,27 @@ export function OfferCard({ offer, onAccept, onDecline, busy = false }) {
   }, [expiresMs]);
   const expired = expiresMs !== null && Number.isFinite(expiresMs) && expiresMs <= now;
   return (
-    <GlassCard data-testid="offer-card" className="p-4">
+    <GlassCard
+      id={`offer-${offer.id}`}
+      data-testid="offer-card"
+      className={cn(
+        "p-4 transition-all duration-300",
+        accepted && "offer-accepted",
+        focused && "ring-2 ring-[var(--primary)] ring-offset-2 ring-offset-[var(--background)]"
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className="mb-1 inline-block rounded-full bg-[var(--pending-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--pending-ink)]">
-            New offer
+          <span
+            className={cn(
+              "mb-1 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold transition-colors",
+              accepted
+                ? "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-[var(--success)]"
+                : "bg-[var(--pending-soft)] text-[var(--pending-ink)]"
+            )}
+          >
+            {accepted && <Check size={11} aria-hidden="true" className="animate-scale-in" />}
+            {accepted ? "Accepted" : focused ? "New request" : "New offer"}
           </span>
           <h4 className="truncate font-semibold text-[var(--foreground)]">{issueLabel(job.issueTag)}</h4>
         </div>
@@ -52,11 +69,24 @@ export function OfferCard({ offer, onAccept, onDecline, busy = false }) {
         {job.customerLocation ? " · location shared" : ""}
       </p>
       <div className="mt-3 flex gap-2 border-t border-[var(--border)] pt-3">
-        <Button variant="secondary" className="flex-1" disabled={busy} onClick={() => onDecline(offer)}>
+        <Button variant="secondary" className="flex-1" disabled={busy || accepted} onClick={() => onDecline(offer)}>
           Decline
         </Button>
-        <Button className="flex-1" disabled={busy || expired} onClick={() => onAccept(offer)}>
-          {expired ? "Expired" : "Accept"}
+        <Button
+          className={cn("flex-1", accepted && "bg-[var(--success)] hover:bg-[var(--success)]")}
+          disabled={busy || expired || accepted}
+          onClick={() => onAccept(offer)}
+        >
+          {accepted ? (
+            <>
+              <Check size={16} aria-hidden="true" className="animate-scale-in" />
+              Accepted
+            </>
+          ) : expired ? (
+            "Expired"
+          ) : (
+            "Accept"
+          )}
         </Button>
       </div>
     </GlassCard>

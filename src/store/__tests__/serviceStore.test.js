@@ -235,6 +235,49 @@ describe("serviceStore", () => {
     });
   });
 
+  // ── disputePayment ─────────────────────────────────
+  describe("disputePayment", () => {
+    it("marks the request disputed only after the backend accepts it", async () => {
+      useServiceStore.setState({ activeRequest: { ...mockRequest, status: "completed" } });
+      mockPost.mockResolvedValueOnce({ data: { ok: true } });
+
+      await expect(
+        useServiceStore.getState().disputePayment("Brakes still squeal")
+      ).resolves.toBe(true);
+
+      expect(mockPost).toHaveBeenCalledWith("/service/request/sr-1/dispute", {
+        reason: "Brakes still squeal",
+      });
+      const state = useServiceStore.getState();
+      expect(state.activeRequest.status).toBe("payment_dispute");
+      expect(state.activeRequest.disputeReason).toBe("Brakes still squeal");
+      expect(state.error).toBeNull();
+    });
+
+    it("keeps the request unchanged and surfaces the error when the backend rejects", async () => {
+      useServiceStore.setState({ activeRequest: { ...mockRequest, status: "completed" } });
+      mockPost.mockRejectedValueOnce({
+        response: { data: { detail: "Support queue unavailable" } },
+      });
+
+      await expect(
+        useServiceStore.getState().disputePayment("Brakes still squeal")
+      ).rejects.toThrow("Support queue unavailable");
+
+      const state = useServiceStore.getState();
+      expect(state.activeRequest.status).toBe("completed");
+      expect(state.activeRequest.disputeReason).toBeUndefined();
+      expect(state.error).toBe("Support queue unavailable");
+    });
+
+    it("does not call the API without an active request", async () => {
+      await expect(
+        useServiceStore.getState().disputePayment("Brakes still squeal")
+      ).rejects.toThrow("No active request to dispute.");
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+  });
+
   // ── cancelRequest ──────────────────────────────────
   describe("cancelRequest", () => {
     it("cancels active request and clears state", async () => {

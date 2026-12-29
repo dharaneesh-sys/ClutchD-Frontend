@@ -190,10 +190,14 @@ export const useAuthStore = create(
           // Session-only (Remember Me off) sessions live in sessionStorage.
           const mirrored = readSessionMirror();
           if (mirrored) {
-            set({ user: mirrored, isAuthenticated: true, _isRestoring: false });
+            set({ user: mirrored, isAuthenticated: true, _isRestoring: false, _hydrated: true });
             return;
           }
-          set({ _isRestoring: false });
+          // No persisted user and no session mirror: rehydration is done.
+          // Mark hydration complete so route guards can proceed and redirect
+          // to /auth. Without this, _hydrated stayed false forever on a cold
+          // start with no session, leaving dashboards stuck on the splash.
+          set({ _isRestoring: false, _hydrated: true });
           return;
         }
         const uid = typeof user.id === "string" ? user.id : "";
@@ -207,7 +211,7 @@ export const useAuthStore = create(
             connectWebSocket(newToken);
             scheduleProactiveRefresh();
           }
-          set({ user, isAuthenticated: true, _isRestoring: false });
+          set({ user, isAuthenticated: true, _isRestoring: false, _hydrated: true });
         } catch (error) {
           const status = error.response?.status;
           if (status === 401 || status === 403) {
@@ -218,7 +222,7 @@ export const useAuthStore = create(
               useToastStore.getState().warning(
                 "Backend unavailable. Continuing with your Google (Firebase) session — some features may be limited.",
               );
-              set({ _isRestoring: false });
+              set({ _isRestoring: false, _hydrated: true });
               return;
             }
             if (typeof window !== "undefined") {
@@ -227,12 +231,12 @@ export const useAuthStore = create(
               writeSessionMirror(null);
             }
             clearProactiveRefresh();
-            set({ user: null, isAuthenticated: false, error: null, _isRestoring: false });
+            set({ user: null, isAuthenticated: false, error: null, _isRestoring: false, _hydrated: true });
             redirectToExpired();
           } else {
             // Network error — allow the user to stay logged in
             // with their cached data; the 401 interceptor handles real failures
-            set({ _isRestoring: false });
+            set({ _isRestoring: false, _hydrated: true });
           }
         }
       },
@@ -515,6 +519,10 @@ export const useAuthStore = create(
         }
         setFleetPersona(false);
         set({ user: null, isAuthenticated: false, _hydrated: true, error: null, _signupNeeded: false });
+        // Drop any route started by the previous account (dynamic import avoids
+        // the authStore ↔ trackingStore module cycle).
+        const { useTrackingStore } = await import("@/store/trackingStore");
+        useTrackingStore.getState().clearNavigationTarget();
       },
 
       clearError: () => set({ error: null }),

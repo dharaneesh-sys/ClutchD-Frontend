@@ -194,17 +194,20 @@ function PaymentModalContent({ isOpen, onClose, amount, pricing, jobId, onSucces
   const handleCashPayment = async () => {
     setPayState("processing");
     try {
-      await api.post("/payments/cash", {
+      const { data } = await api.post("/payments/cash", {
         job_id: jobId,
         amount: amountPaise,
       });
+      if (!data?.payment_id) {
+        throw new Error("Cash payment did not return a payment ID.");
+      }
       setPayState("success");
       setTimeout(() => {
-        onSuccess({ method: "cash", amount: displayAmount, status: "success", transactionId: "CASH_" + Date.now() });
+        onSuccess({ method: "cash", amount: displayAmount, status: "success", transactionId: data.payment_id });
       }, 1500);
     } catch (err) {
       setPayState("failed");
-      showError(err.response?.data?.detail || "Cash confirmation failed.");
+      showError(err.response?.data?.detail || err.message || "Cash confirmation failed.");
     }
   };
 

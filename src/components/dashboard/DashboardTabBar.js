@@ -6,6 +6,7 @@ import {
   MapPin, Wallet, LayoutDashboard, BarChart3, Building2, LifeBuoy, Plus, Briefcase,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { selectionFeedback } from "@/lib/native/feedback";
 
 /*
  * Authoritative nav matrix (DESIGN.md §0, plan "Navigation matrix"):
@@ -69,10 +70,12 @@ export function resolveTab(tabs, raw, aliases = {}) {
 }
 
 /** Height of the bar (without the safe-area inset); content pads by this. */
-export const TAB_BAR_HEIGHT = 64;
+export const TAB_BAR_HEIGHT = 60;
 
 /**
- * Fixed bottom tab bar — one of the four approved glass surfaces.
+ * Fixed bottom tab bar — opaque elevated surface. It used to be translucent,
+ * but page content (card text, map attribution) showed through the labels; a
+ * native tab bar is opaque, so this keeps the bar readable over any scroll.
  *
  * - Controlled mode (`active` + `onSelect`): tabs switch in place.
  * - Link mode (no `onSelect`): taps push the tab's `path`, or the customer
@@ -83,6 +86,7 @@ export function DashboardTabBar({ active, onSelect, tabs = DASHBOARD_TABS, badge
   const linkMode = typeof onSelect !== "function";
 
   const handleSelect = (key) => {
+    selectionFeedback();
     if (linkMode) {
       const tab = tabs.find((t) => t.key === key);
       router.push(tab?.path || `/dashboard/customer?tab=${key}`);
@@ -93,17 +97,18 @@ export function DashboardTabBar({ active, onSelect, tabs = DASHBOARD_TABS, badge
 
   return (
     <nav
-      style={{ boxShadow: "var(--elevation-2)" }}
+      style={{ boxShadow: "var(--elevation-4)" }}
       className={cn(
-        "fixed bottom-0 left-0 right-0 z-40",
-        "bg-[var(--glass-overlay-bg)] backdrop-blur-[var(--glass-overlay-blur)]",
-        "border-t border-[var(--glass-overlay-border)]",
-        "pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]",
+        // Floating, inset bar (iOS 26 style) instead of an edge-to-edge strip.
+        "fixed bottom-[calc(env(safe-area-inset-bottom)+4px)] left-1/2 z-40 -translate-x-1/2",
+        "w-[calc(100%_-_1.5rem)] max-w-md rounded-[26px]",
+        "glass-overlay",
+        "pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]",
         className
       )}
       aria-label={label}
     >
-      <div className="mx-auto flex h-16 w-full max-w-lg items-stretch justify-around px-1">
+      <div className="flex h-[60px] w-full select-none items-stretch justify-around px-1.5">
         {tabs.map(({ key, icon: Icon, label: tabLabel }) => {
           const isActive = active === key;
           const badge = badges[key];
@@ -113,8 +118,8 @@ export function DashboardTabBar({ active, onSelect, tabs = DASHBOARD_TABS, badge
               type="button"
               onClick={() => handleSelect(key)}
               className={cn(
-                "relative flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-1 rounded-xl py-1.5",
-                "transition-colors duration-150",
+                "relative flex min-h-[44px] min-w-[44px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5",
+                "transition-[color,transform] duration-150 active:scale-[0.94] motion-reduce:transform-none",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
               )}
               aria-label={tabLabel}
@@ -122,11 +127,13 @@ export function DashboardTabBar({ active, onSelect, tabs = DASHBOARD_TABS, badge
             >
               <span
                 className={cn(
-                  "relative flex h-8 w-14 items-center justify-center rounded-full transition-colors duration-150",
-                  isActive ? "bg-[var(--surface-soft)] text-[var(--primary-dark)]" : "text-[var(--text-muted)]"
+                  "relative flex h-8 w-14 items-center justify-center rounded-full transition-all duration-200",
+                  isActive
+                    ? "bg-[linear-gradient(160deg,color-mix(in_srgb,var(--primary)_20%,transparent),color-mix(in_srgb,var(--primary)_9%,transparent))] text-[var(--primary-dark)] ring-1 ring-[color-mix(in_srgb,var(--primary)_18%,transparent)]"
+                    : "text-[var(--text-muted)]"
                 )}
               >
-                <Icon size={22} aria-hidden="true" />
+                <Icon size={22} aria-hidden="true" className={isActive ? "scale-105 transition-transform duration-200" : "transition-transform duration-200"} />
                 {Boolean(badge) && (
                   <span className="absolute -right-0.5 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--danger)] px-1 text-[10px] font-bold leading-none text-[var(--on-primary)]">
                     {badge > 99 ? "99+" : badge}

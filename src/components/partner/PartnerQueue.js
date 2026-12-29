@@ -14,6 +14,7 @@ import { useToast } from "@/components/ui/ToastProvider";
 import api from "@/lib/api";
 import { OfferCard, JobCard } from "./RequestCard";
 import { money, realTotal } from "./format";
+import { impactFeedback, selectionFeedback } from "@/lib/native/feedback";
 
 const detail = (err, fallback) => {
   const d = err?.response?.data?.detail;
@@ -26,13 +27,15 @@ const detail = (err, fallback) => {
  * PATCH /service/request/:id/status, POST /service/request/:id/finalize-price,
  * POST /payments/cash, DELETE /jobs/:id. Never calls the admin-only assign.
  */
-export function PartnerQueue({ title = "Job Queue", subtitle, onChat }) {
+export function PartnerQueue({ title = "Job Queue", subtitle, onChat, focusOfferId = null }) {
   const [jobs, setJobs] = useState([]);
   const [offers, setOffers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [busyId, setBusyId] = useState(null);
+  const [acceptedId, setAcceptedId] = useState(null);
   const setNavigationTarget = useTrackingStore((s) => s.setNavigationTarget);
+  const clearNavigationTarget = useTrackingStore((s) => s.clearNavigationTarget);
   const { success: showSuccess, error: showError } = useToast();
 
   const [billJob, setBillJob] = useState(null);
@@ -79,10 +82,32 @@ export function PartnerQueue({ title = "Job Queue", subtitle, onChat }) {
     };
   }, [fetchAll]);
 
+  // Notification tap: refresh immediately and bring the matching offer into
+  // view so the mechanic can accept or decline without hunting for it.
+  useEffect(() => {
+    if (!focusOfferId) return undefined;
+    fetchAll();
+    const timer = setTimeout(() => {
+      const el = document.getElementById(`offer-${focusOfferId}`);
+      if (el && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }, 180);
+    return () => clearTimeout(timer);
+  }, [focusOfferId, fetchAll]);
+
   const respond = async (offer, action) => {
     setBusyId(offer.id);
     try {
       await api.post(`/offers/${offer.id}/${action}`);
+      if (action === "accept") {
+        impactFeedback();
+        // Let the card visibly "lock in" before the queue refreshes away.
+        setAcceptedId(offer.id);
+        await new Promise((resolve) => setTimeout(resolve, 650));
+      } else {
+        selectionFeedback();
+      }
       showSuccess(action === "accept" ? "Offer accepted. The job is now yours." : "Offer declined.");
       await fetchAll();
     } catch (err) {
@@ -96,8 +121,12 @@ export function PartnerQueue({ title = "Job Queue", subtitle, onChat }) {
     setBusyId(job.id);
     try {
       await api.patch(`/service/request/${job.id}/status`, { status });
+      impactFeedback();
       if (status === "en_route" && job.customerLocation?.lat) {
-        setNavigationTarget({ lat: job.customerLocation.lat, lng: job.customerLocation.lng });
+        setNavigationTarget({ lat: job.customerLocation.lat, lng: job.customerLocation.lng, jobId: job.id });
+      }
+      if (status === "completed" || status === "cancelled") {
+        clearNavigationTarget(job.id);
       }
       await fetchAll();
     } catch (err) {
@@ -109,7 +138,7 @@ export function PartnerQueue({ title = "Job Queue", subtitle, onChat }) {
 
   const navigate = (job) => {
     if (job.customerLocation?.lat) {
-      setNavigationTarget({ lat: job.customerLocation.lat, lng: job.customerLocation.lng });
+      setNavigationTarget({ lat: job.customerLocation.lat, lng: job.customerLocation.lng, jobId: job.id });
       showSuccess("Route set. Open the Navigation tab.");
     } else {
       showError("Customer location not available.");
@@ -130,6 +159,7 @@ export function PartnerQueue({ title = "Job Queue", subtitle, onChat }) {
     setSubmittingPrice(true);
     try {
       const { data } = await api.post(`/service/request/${billJob.id}/finalize-price`, { serviceAmount: amount });
+      selectionFeedback();
       setBillJob(null);
       setInvoiceSent({ total: realTotal(data) });
       await fetchAll();
@@ -146,6 +176,7 @@ export function PartnerQueue({ title = "Job Queue", subtitle, onChat }) {
     setCashLoading(true);
     try {
       await api.post("/payments/cash", { job_id: cashJob.id, amount: Math.round(total * 100) });
+      clearNavigationTarget(cashJob.id);
       setCashJob(null);
       setCompleted({ total });
       await fetchAll();
@@ -183,7 +214,15 @@ export function PartnerQueue({ title = "Job Queue", subtitle, onChat }) {
       ) : (
         <>
           {offers.map((o) => (
-            <OfferCard key={o.id} offer={o} busy={busyId === o.id} onAccept={(x) => respond(x, "accept")} onDecline={(x) => respond(x, "decline")} />
+            <OfferCard
+              key={o.id}
+              offer={o}
+              busy={busyId === o.id}
+              accepted={acceptedId === o.id}
+              focused={focusOfferId === o.id}
+              onAccept={(x) => respond(x, "accept")}
+              onDecline={(x) => respond(x, "decline")}
+            />
           ))}
           {jobs.map((j) => (
             <JobCard
@@ -249,6 +288,7 @@ export function PartnerQueue({ title = "Job Queue", subtitle, onChat }) {
           setDeleteLoading(true);
           try {
             await api.delete(`/jobs/${deleteJob.id}`);
+            clearNavigationTarget(deleteJob.id);
             await fetchAll();
           } catch (e) {
             showError(detail(e, "Couldn't delete the job."));

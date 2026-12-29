@@ -216,23 +216,37 @@ export function ServiceRequestPanel({ onSubmit, isLoading, error, onDismissError
       );
       return;
     }
-    await onSubmit({
+    // Only celebrate a request the backend actually accepted. A failed
+    // submit keeps the form and its error visible for retry.
+    const created = await onSubmit({
       ...data,
       priceEstimate: estimatedPrice,
     });
-    setIsSuccess(true);
+    if (created) setIsSuccess(true);
   };
 
   if (isSuccess) {
     return (
-      <GlassCard className="w-full h-full p-6 flex flex-col items-center justify-center text-center">
-        <div className="w-16 h-16 rounded-full flex items-center justify-center mb-4 bg-[var(--surface-soft)]">
-          <CheckCircle2 size={32} aria-hidden="true" className="text-[var(--primary-dark)]" />
+      <GlassCard className="w-full h-full p-6 flex flex-col items-center justify-center text-center animate-fade-in-up">
+        <div className="relative mb-4">
+          <span className="success-ring" aria-hidden="true" />
+          <div className="success-pop relative w-16 h-16 rounded-full flex items-center justify-center bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]">
+            <CheckCircle2 size={32} aria-hidden="true" className="text-[var(--primary-dark)]" />
+          </div>
         </div>
         <h3 className="text-xl font-semibold mb-2 text-[var(--foreground)]">Request sent</h3>
         <p className="mb-2 max-w-xs text-[var(--text-muted)]">
           We&apos;re locating the nearest professionals for your issue. Please wait a moment.
         </p>
+        <div className="mt-2 flex items-center gap-1.5" aria-hidden="true">
+          {[0, 1, 2].map((i) => (
+            <span
+              key={i}
+              className="searching-dot h-1.5 w-1.5 rounded-full bg-[var(--primary)]"
+              style={{ animationDelay: `${i * 0.18}s` }}
+            />
+          ))}
+        </div>
       </GlassCard>
     );
   }

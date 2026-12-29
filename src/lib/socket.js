@@ -13,6 +13,11 @@ const BASE_RECONNECT_DELAY = 3000;
 const MAX_RECONNECT_DELAY = 30000;
 const HEARTBEAT_INTERVAL_MS = 25000;
 const STALE_SILENCE_MS = 60000;
+// Messages that must survive a socket drop. Chat is useless if a send is
+// silently discarded just because the socket was reconnecting; hold them
+// until the next open and flush in order.
+const MAX_OUTBOX = 50;
+const outbox = [];
 
 export const connectWebSocket = (token) => {
   if (typeof window === "undefined") return null;
@@ -59,6 +64,22 @@ export const connectWebSocket = (token) => {
     lastMessageAt = Date.now();
     startHeartbeat();
     attachNetListeners();
+
+    // Flush anything queued while the socket was down.
+    while (outbox.length) {
+      const queued = outbox.shift();
+      try {
+        wsInstance.send(JSON.stringify(queued));
+      } catch (_) {
+        // Socket died mid-flush; keep the rest for the next connection.
+        outbox.unshift(queued);
+        break;
+      }
+    }
+    // Let open panels refetch messages that arrived while offline.
+    try {
+      window.dispatchEvent(new Event("clutchd:ws-open"));
+    } catch (_) { /* ignore */ }
   };
 
   wsInstance.onmessage = (event) => {
@@ -114,9 +135,24 @@ export const connectWebSocket = (token) => {
     console.warn("[WebSocket] Disconnected", event.code);
     wsInstance = null;
     
-    // Don't reconnect if closed intentionally (1000) or auth failed (4401)
-    if (event.code === 1000 || event.code === 4401) {
+    // Intentional close — stay closed.
+    if (event.code === 1000) {
       reconnectAttempts = 0;
+      return;
+    }
+
+    // 4401 = server rejected the access token (usually expired after the app
+    // sat in the background). Refresh once and retry; giving up here killed
+    // realtime and silently swallowed chat until the next app restart.
+    if (event.code === 4401) {
+      reconnectAttempts = 0;
+      if (!getAccessToken()) return;
+      import("@/lib/authRefresh")
+        .then(({ refreshAccessToken }) => refreshAccessToken())
+        .then((fresh) => {
+          if (fresh) connectWebSocket(fresh);
+        })
+        .catch(() => { /* refresh failed — auth layer handles sign-out */ });
       return;
     }
 
@@ -141,6 +177,7 @@ export const connectWebSocket = (token) => {
 
 export const disconnectWebSocket = () => {
   reconnectAttempts = 0;
+  outbox.length = 0;
   stopHeartbeat();
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
@@ -170,6 +207,14 @@ export const sendWSMessage = (data) => {
   if (wsInstance && wsInstance.readyState === WebSocket.OPEN) {
     wsInstance.send(JSON.stringify(data));
     return true;
+  }
+
+  // Chat must not vanish because the socket happened to be reconnecting.
+  // Queue it, kick a reconnect, and let onopen flush it exactly once.
+  if (data?.type === "CHAT_MESSAGE" || data?.type === "CHAT_READ") {
+    outbox.push(data);
+    if (outbox.length > MAX_OUTBOX) outbox.shift();
+    connectWebSocket(getAccessToken() || lastToken);
   }
   return false;
 };

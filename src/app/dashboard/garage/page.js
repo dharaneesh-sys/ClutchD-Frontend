@@ -25,7 +25,10 @@ import { KycDocumentsSection } from "@/components/ui/KycDocumentsSection";
 import { GarageJobQueue } from "@/components/garage/GarageJobQueue";
 import { GarageAnalytics } from "@/components/garage/GarageAnalytics";
 import SplashScreen from "@/components/ui/SplashScreen";
+import { ErrorBoundary, TabErrorFallback } from "@/components/ui/ErrorBoundary";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 import { NAVIGATION_EVENT } from "@/lib/navigation";
+import { FOCUS_OFFER_EVENT, PENDING_FOCUS_KEY } from "@/lib/push/deepLink";
 
 export default function GarageDashboard() {
   const user = useAuthStore((s) => s.user);
@@ -35,9 +38,36 @@ export default function GarageDashboard() {
   const [activeTab, setActiveTab] = useState(() => {
     // Deep-link support: /dashboard/garage?tab=analytics opens that tab.
     if (typeof window === "undefined") return "dashboard";
-    const t = new URLSearchParams(window.location.search).get("tab");
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("offerId") || params.get("jobId")) return "jobs";
+    const t = params.get("tab");
     return resolveTab(GARAGE_TABS, t, TAB_ALIASES.garage);
   });
+
+  const [focusOfferId, setFocusOfferId] = useState(() => {
+    if (typeof window === "undefined") return null;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get("offerId");
+      const stored = window.sessionStorage.getItem(PENDING_FOCUS_KEY);
+      if (stored) window.sessionStorage.removeItem(PENDING_FOCUS_KEY);
+      return fromUrl || stored || null;
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    const onFocusOffer = (event) => {
+      const offerId = event?.detail?.offerId;
+      if (!offerId) return;
+      try { window.sessionStorage.removeItem(PENDING_FOCUS_KEY); } catch { /* ignore */ }
+      setActiveTab("jobs");
+      setFocusOfferId(offerId);
+    };
+    window.addEventListener(FOCUS_OFFER_EVENT, onFocusOffer);
+    return () => window.removeEventListener(FOCUS_OFFER_EVENT, onFocusOffer);
+  }, []);
 
   useEffect(() => {
     if (_hydrated && !isAuthenticated) {
@@ -86,6 +116,15 @@ export default function GarageDashboard() {
   const [chatOtherName, setChatOtherName] = useState("Customer");
   const overview = useProviderOverview();
 
+  // A finished job must not leave its chat FAB behind. Derived so it vanishes
+  // as soon as the queue refreshes with the job gone.
+  const activeChatJobId =
+    chatJobId &&
+    Array.isArray(overview.activeJobs) &&
+    !overview.activeJobs.some((job) => job.id === chatJobId)
+      ? null
+      : chatJobId;
+
   if (!_hydrated) {
     return <SplashScreen />;
   }
@@ -109,6 +148,10 @@ export default function GarageDashboard() {
       <div className="flex-1 pb-4 lg:pb-6 space-y-6">
         <PartnerTabStrip tabs={GARAGE_TABS} active={activeTab} onSelect={setActiveTab} />
 
+        {/* key={activeTab}: a crashed tab is retried when the garage comes
+            back to it, and the boundary keeps the bottom bar mounted. */}
+        <PullToRefresh onRefresh={overview.reload}>
+        <ErrorBoundary key={activeTab} fallback={<TabErrorFallback />}>
         {activeTab === "dashboard" && (
           <PartnerHome
             hasError={Object.values(overview.errors).some(Boolean)}
@@ -137,19 +180,21 @@ export default function GarageDashboard() {
           </div>
         )}
 
-        {activeTab === "jobs" && <GarageJobQueue onChat={openChat} />}
+        {activeTab === "jobs" && <GarageJobQueue onChat={openChat} focusOfferId={focusOfferId} />}
 
         {activeTab === "support" && <PartnerSupport />}
 
         {activeTab === "analytics" && <GarageAnalytics />}
+        </ErrorBoundary>
+        </PullToRefresh>
       </div>
 
       {/* ── Chat button (appears when a job is active) ──────────────── */}
-      {chatJobId && (
+      {activeChatJobId && (
         <div className="fixed bottom-[calc(64px+env(safe-area-inset-bottom)+16px)] lg:bottom-6 right-4 lg:right-6 z-[800] flex flex-col items-end gap-3">
           {chatOpen && (
             <ChatPanel
-              jobId={chatJobId}
+              jobId={activeChatJobId}
               otherUserName={chatOtherName}
               otherUserRole="customer"
               onClose={() => setChatOpen(false)}

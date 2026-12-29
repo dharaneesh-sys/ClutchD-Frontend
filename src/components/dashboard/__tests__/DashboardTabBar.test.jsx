@@ -48,11 +48,13 @@ describe("Nav matrix (plan: authoritative)", () => {
 });
 
 describe("DashboardTabBar controlled mode", () => {
-  it("marks the active tab with aria-current and the soft pill", () => {
+  it("marks the active tab with aria-current and the primary-tint pill", () => {
     render(<DashboardTabBar active="schedule" onSelect={() => {}} />);
     const tab = screen.getByRole("button", { name: "Schedule" });
     expect(tab).toHaveAttribute("aria-current", "page");
-    expect(tab.querySelector("span").className).toMatch(/var\(--surface-soft\)/);
+    const pill = tab.querySelector("span").className;
+    expect(pill).toMatch(/color-mix/);
+    expect(pill).toMatch(/var\(--primary\)/);
     expect(screen.getByRole("button", { name: "Service" })).not.toHaveAttribute("aria-current");
   });
 
@@ -64,15 +66,15 @@ describe("DashboardTabBar controlled mode", () => {
     expect(navMocks.push).not.toHaveBeenCalled();
   });
 
-  it("is a fixed glass bar with safe-area padding and ≥44px items", () => {
+  it("is a floating rounded glass bar with safe-area offset and ≥44px items", () => {
     const { container } = render(<DashboardTabBar active="request" onSelect={() => {}} />);
     const nav = container.querySelector('nav[aria-label="Dashboard"]');
     expect(nav.className).toMatch(/fixed/);
-    expect(nav.className).toMatch(/var\(--glass-overlay-bg\)/);
-    expect(nav.className).toMatch(/backdrop-blur/);
+    expect(nav.className).toMatch(/glass-overlay/);
+    expect(nav.className).toMatch(/rounded-\[26px\]/);
     expect(nav.className).toMatch(/safe-area-inset-bottom/);
     expect(nav.className).not.toMatch(/dark:/);
-    expect(nav.style.boxShadow).toBe("var(--elevation-2)");
+    expect(nav.style.boxShadow).toBe("var(--elevation-4)");
     for (const btn of screen.getAllByRole("button")) {
       expect(btn.className).toMatch(/min-h-\[44px\]/);
     }

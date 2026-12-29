@@ -19,6 +19,8 @@ export function sendChatMessage(jobId, text, imageUrl) {
     text,
     imageUrl: imageUrl || null,
     createdAt: new Date().toISOString(),
+    // `pending` is cleared when the server echo replaces this optimistic copy.
+    pending: true,
   };
 
   // Optimistic local update

@@ -11,6 +11,10 @@ import { money } from "@/components/partner/format";
  * Weekly earnings from GET /providers/earnings?period=week (passed in by the
  * dashboard's overview fetch). Chart points are only the real daily entries;
  * the breakdown lists the same rows. No rent/incentive/payout rows.
+ *
+ * The x axis must be the ISO `date` field: the chart parses x values with
+ * `new Date()`, and `name` is only a weekday label ("Mon"), which threw
+ * RangeError: Invalid time value and blanked the whole dashboard.
  */
 export function EarningsChart({ earnings, error, onRetry }) {
   if (error) {
@@ -44,7 +48,7 @@ export function EarningsChart({ earnings, error, onRetry }) {
         ) : rows.length === 0 ? (
           <p className="flex h-full items-center justify-center text-sm text-[var(--text-muted)]">No earnings this week</p>
         ) : (
-          <AreaChart data={rows} xDataKey="name" className="h-full w-full">
+          <AreaChart data={rows} xDataKey="date" className="h-full w-full">
             <Area dataKey="earnings" stroke="var(--primary)" fill="var(--primary)" fillOpacity={0.15} />
           </AreaChart>
         )}

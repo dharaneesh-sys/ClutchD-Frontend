@@ -97,23 +97,34 @@ function ProviderCard({ mechanic }) {
 function DisputeForm({ onSubmit }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
   if (!open) {
     return (
-      <Button variant="outline" className="w-full" onClick={() => setOpen(true)}>
+      <Button variant="outline" className="w-full" onClick={() => { setSubmitError(""); setOpen(true); }}>
         Report a problem
       </Button>
     );
   }
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (reason.trim().length < 5 || submitting) return;
+    setSubmitting(true);
+    setSubmitError("");
+    try {
+      await onSubmit?.(reason.trim());
+      setOpen(false);
+    } catch (error) {
+      setSubmitError(error?.message || "Could not send your report. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <form
-      className="space-y-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (reason.trim().length < 5) return;
-        onSubmit?.(reason.trim());
-        setOpen(false);
-      }}
-    >
+    <form className="space-y-2" onSubmit={handleSubmit}>
       <label htmlFor="dispute-reason" className="block text-sm font-medium text-[var(--foreground)]">
         What went wrong?
       </label>
@@ -123,11 +134,22 @@ function DisputeForm({ onSubmit }) {
         onChange={(e) => setReason(e.target.value)}
         className="w-full min-h-[88px] rounded-xl border px-3 py-2 text-sm bg-[var(--surface-card)] border-[var(--border)] text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
       />
+      {submitError && (
+        <p role="alert" className="rounded-xl border border-[color-mix(in_srgb,var(--danger)_30%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] p-2 text-xs text-[var(--danger-ink)]">
+          {submitError}
+        </p>
+      )}
       <div className="flex gap-2">
-        <Button type="button" variant="secondary" className="flex-1" onClick={() => setOpen(false)}>
+        <Button type="button" variant="secondary" className="flex-1" onClick={() => setOpen(false)} disabled={submitting}>
           Cancel
         </Button>
-        <Button type="submit" variant="danger" className="flex-1" disabled={reason.trim().length < 5}>
+        <Button
+          type="submit"
+          variant="danger"
+          className="flex-1"
+          disabled={reason.trim().length < 5}
+          isLoading={submitting}
+        >
           Submit
         </Button>
       </div>

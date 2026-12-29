@@ -17,10 +17,11 @@ import { PaymentModal } from "@/components/dashboard/PaymentModal";
 import { ReviewModal } from "@/components/dashboard/ReviewModal";
 import { NotificationBell } from "@/components/ui/NotificationBell";
 import { DashboardShell } from "@/components/ui/DashboardShell";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 import { DashboardTabBar } from "@/components/dashboard/DashboardTabBar";
 import { ChatPanel } from "@/components/ui/ChatPanel";
 import { MessageSquare, X, MapPinOff } from "lucide-react";
-import { ErrorBoundary } from "@/components/ui/ErrorBoundary";
+import { ErrorBoundary, TabErrorFallback } from "@/components/ui/ErrorBoundary";
 import { SERVICE_STATUS, MAP_DEFAULT_CENTER } from "@/lib/constants";
 import { ScheduleBookingModal } from "@/components/dashboard/ScheduleBookingModal";
 import { ScheduledAppointments } from "@/components/dashboard/ScheduledAppointments";
@@ -32,6 +33,11 @@ import { cn } from "@/lib/utils";
 import { Logo } from "@/components/ui/Logo";
 import SplashScreen from "@/components/ui/SplashScreen";
 import { useToastStore } from "@/store/toastStore";
+
+const FloatingMapWindow = dynamic(
+  () => import("@/components/dashboard/FloatingMapWindow").then((m) => ({ default: m.FloatingMapWindow })),
+  { ssr: false }
+);
 
 const MapView = dynamic(
   () => import("../../../components/dashboard/MapView"),
@@ -131,6 +137,20 @@ export default function CustomerDashboard() {
     return disputePayment(reason);
   }, [disputePayment]);
 
+  // Pull-to-refresh: reload the request, nearby providers and saved vehicles.
+  const refreshDashboard = useCallback(async () => {
+    try {
+      const res = await api.get("/vehicles");
+      setVehicles(res.data);
+    } catch {
+      // Keep the last known vehicles; a pull is best-effort.
+    }
+    await Promise.allSettled([
+      restoreActiveRequest(),
+      useTrackingStore.getState().fetchNearbyProviders(),
+    ]);
+  }, [restoreActiveRequest]);
+
   /* ── Chat state ────────────────────────────────────────────────── */
   const [chatOpen, setChatOpen] = useState(false);
   const chatJobId = activeRequest?.id;
@@ -144,6 +164,12 @@ export default function CustomerDashboard() {
      activeRequest.status === "payment_pending" ||
      activeRequest.status === "payment_escrow" ||
      activeRequest.status === "payment_released");
+
+  // Close the panel the moment the job ends, so a finished service never
+  // leaves a chat window floating over the dashboard.
+  useEffect(() => {
+    if (!hasMechanic) setChatOpen(false);
+  }, [hasMechanic]);
 
   const router = useRouter();
 
@@ -234,13 +260,14 @@ export default function CustomerDashboard() {
     const lat = Array.isArray(location) ? location[0] : undefined;
     const lng = Array.isArray(location) ? location[1] : undefined;
     try {
-      await createRequest({
+      return await createRequest({
         ...data,
         customerLat: lat,
         customerLng: lng,
       });
     } catch {
       /* error captured in serviceStore — displayed by ServiceRequestPanel */
+      return null;
     }
   };
 
@@ -335,6 +362,10 @@ export default function CustomerDashboard() {
     >
 
 
+      {/* key={activeTab}: a crashed tab is retried when the customer comes
+          back to it, and the boundary keeps the bottom bar mounted. */}
+      <PullToRefresh onRefresh={refreshDashboard} disabled={activeTab === "store"}>
+      <ErrorBoundary key={activeTab} fallback={<TabErrorFallback />}>
       {activeTab === "schedule" ? (
         <div className="flex-1 pb-4 lg:pb-6">
           <ScheduledAppointments
@@ -404,6 +435,8 @@ export default function CustomerDashboard() {
           <ServiceHistory />
         </div>
       ) : null}
+      </ErrorBoundary>
+      </PullToRefresh>
 
       <PaymentModal
         isOpen={isPaymentOpen}
@@ -436,6 +469,14 @@ export default function CustomerDashboard() {
       active={activeTab}
       onSelect={setActiveTab}
     />
+
+    {/* Live navigation stays on screen — draggable, bottom-right — only while
+        the mechanic is actually en route. No trip, no floating map. */}
+    {activeTab !== "request" && activeRequest?.status === "en_route" && (
+      <FloatingMapWindow role="customer" onExpand={() => setActiveTab("request")}>
+        <MapView role="customer" compact />
+      </FloatingMapWindow>
+    )}
     {/* SOS lives in BottomNav Menu / ProfileMenu / Safety page — no floating overlay */}
 
     {/* ── Chat button (appears when mechanic is assigned) ──────────── */}

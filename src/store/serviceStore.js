@@ -198,15 +198,18 @@ export const useServiceStore = create((set, get) => ({
    */
   disputePayment: async (reason) => {
     const currentReq = get().activeRequest;
-    if (!currentReq) return;
+    if (!currentReq) throw new Error("No active request to dispute.");
 
-    const backendUp = BackendHealth.isAvailable();
-    if (backendUp) {
-      try {
-        await api.post(`/service/request/${currentReq.id}/dispute`, { reason });
-      } catch {
-        // non-critical
-      }
+    try {
+      await api.post(`/service/request/${currentReq.id}/dispute`, { reason });
+    } catch (error) {
+      const detail = error.response?.data?.detail;
+      const msg =
+        typeof detail === "string"
+          ? detail
+          : "Could not send your report. Check your connection and try again.";
+      set({ error: msg });
+      throw new Error(msg);
     }
 
     set((state) => ({
@@ -217,7 +220,9 @@ export const useServiceStore = create((set, get) => ({
             disputeReason: reason,
           }
         : null,
+      error: null,
     }));
+    return true;
   },
 
   cancelRequest: async () => {

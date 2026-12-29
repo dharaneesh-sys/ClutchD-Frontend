@@ -20,6 +20,7 @@ import { FleetBookingPanel } from "@/components/dashboard/fleet/FleetBookingPane
 import { BookingConfirmation } from "@/components/dashboard/fleet/BookingConfirmation";
 import { NAVIGATION_EVENT } from "@/lib/navigation";
 import SplashScreen from "@/components/ui/SplashScreen";
+import { PullToRefresh } from "@/components/ui/PullToRefresh";
 
 export default function FleetDashboardPage() {
   const user = useAuthStore((s) => s.user);
@@ -159,6 +160,7 @@ export default function FleetDashboardPage() {
       sidebar={sidebarItems}
     >
       <div className="flex-1 pb-4 lg:pb-6">
+        <PullToRefresh onRefresh={initialize} disabled={activeTab === "register"}>
         {activeTab === "register" && (
           <FleetRegistrationForm onRegistered={handleRegistered} />
         )}
@@ -200,6 +202,7 @@ export default function FleetDashboardPage() {
             </p>
           </div>
         )}
+        </PullToRefresh>
       </div>
 
       {/* Chat button */}

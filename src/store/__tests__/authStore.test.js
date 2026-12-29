@@ -417,6 +417,24 @@ describe("authStore", () => {
     });
   });
 
+  // ── no-session hydration ─────────────────────────
+  describe("restoreSession without a session", () => {
+    it("marks hydration complete so route guards can redirect", async () => {
+      useAuthStore.setState({
+        user: null,
+        isAuthenticated: false,
+        _hydrated: false,
+        _isRestoring: true,
+      });
+      sessionStorage.removeItem("auth-session");
+
+      await useAuthStore.getState().restoreSession();
+
+      expect(useAuthStore.getState()._hydrated).toBe(true);
+      expect(useAuthStore.getState()._isRestoring).toBe(false);
+    });
+  });
+
   // ── firebase session refresh ─────────────────────
   describe("firebase session refresh", () => {
     it("attempts token refresh for firebase users via shared helper", async () => {

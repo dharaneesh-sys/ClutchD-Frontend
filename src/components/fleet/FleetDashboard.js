@@ -191,7 +191,7 @@ function ServiceRow({ entry, onChat }) {
           </span>
           <span className="truncate">{entry.providerName}</span>
         </div>
-          {onChat && (
+          {onChat && entry.status !== "completed" && (
             <button
               type="button"
               onClick={() => onChat(entry.id, entry.providerName)}

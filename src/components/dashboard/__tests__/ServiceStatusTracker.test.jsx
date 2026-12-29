@@ -4,7 +4,7 @@ import "@testing-library/jest-dom/vitest";
 import { describe, it, expect, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 
 vi.mock("@/lib/api", () => ({ default: { get: vi.fn(() => Promise.resolve({ data: [] })) } }));
 
@@ -75,13 +75,25 @@ describe("ServiceStatusTracker status map (task 16)", () => {
     expect(screen.queryByText("Assigning...")).toBeNull();
   });
 
-  it("dispute submits the reason", () => {
-    const onDisputePayment = vi.fn();
+  it("dispute submits the reason and closes only after it succeeds", async () => {
+    const onDisputePayment = vi.fn().mockResolvedValue(true);
     renderWith({ id: "j1", status: "completed", mechanic, pricing }, { onDisputePayment });
     fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
     fireEvent.change(screen.getByLabelText("What went wrong?"), { target: { value: "Brakes still squeal" } });
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
-    expect(onDisputePayment).toHaveBeenCalledWith("Brakes still squeal");
+    await waitFor(() => expect(onDisputePayment).toHaveBeenCalledWith("Brakes still squeal"));
+    await waitFor(() => expect(screen.queryByLabelText("What went wrong?")).not.toBeInTheDocument());
+  });
+
+  it("dispute failure keeps the form open and shows the real error", async () => {
+    const onDisputePayment = vi.fn().mockRejectedValue(new Error("Support is unavailable"));
+    renderWith({ id: "j1", status: "completed", mechanic, pricing }, { onDisputePayment });
+    fireEvent.click(screen.getByRole("button", { name: "Report a problem" }));
+    fireEvent.change(screen.getByLabelText("What went wrong?"), { target: { value: "Brakes still squeal" } });
+    fireEvent.click(screen.getByRole("button", { name: "Submit" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Support is unavailable");
+    expect(screen.getByLabelText("What went wrong?")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Submit" })).not.toBeDisabled();
   });
 
   it("source never calls hold/release or shows escrow/warranty", () => {

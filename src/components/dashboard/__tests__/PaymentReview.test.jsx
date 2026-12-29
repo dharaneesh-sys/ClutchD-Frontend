@@ -42,16 +42,30 @@ describe("PaymentModal (task 17)", () => {
     expect(screen.queryByText(/1200/)).toBeNull();
   });
 
-  it("cash posts /payments/cash in paise and calls onSuccess once", async () => {
+  it("cash posts /payments/cash in paise and reports the backend payment_id", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    apiMock.post.mockResolvedValueOnce({ data: {} });
+    apiMock.post.mockResolvedValueOnce({ data: { ok: true, payment_id: "pay-cash-1" } });
     const onSuccess = vi.fn();
     render(<PaymentModal isOpen onClose={vi.fn()} pricing={pricing} jobId="j1" onSuccess={onSuccess} />);
     fireEvent.click(screen.getByRole("button", { name: "Confirm Cash ₹1234" }));
     await waitFor(() => expect(apiMock.post).toHaveBeenCalledWith("/payments/cash", { job_id: "j1", amount: 123400 }));
     vi.advanceTimersByTime(1600);
-    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(onSuccess).toHaveBeenCalledWith(
+        expect.objectContaining({ method: "cash", transactionId: "pay-cash-1" })
+      )
+    );
     vi.useRealTimers();
+  });
+
+  it("a cash response without a payment_id is a failure, not a synthetic success", async () => {
+    apiMock.post.mockResolvedValueOnce({ data: { ok: true } });
+    const onSuccess = vi.fn();
+    render(<PaymentModal isOpen onClose={vi.fn()} pricing={pricing} jobId="j1" onSuccess={onSuccess} />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm Cash ₹1234" }));
+    await waitFor(() => expect(apiMock.post).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(onSuccess).not.toHaveBeenCalled();
   });
 
   it("a failed cash confirmation keeps the sheet open and calls nothing", async () => {

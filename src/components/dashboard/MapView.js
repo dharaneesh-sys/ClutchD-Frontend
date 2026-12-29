@@ -13,6 +13,7 @@ import {
 import MarkerClusterGroup from "react-leaflet-cluster";
 import { useTrackingStore, haversineDistance } from "@/store/trackingStore";
 import { useToastStore } from "@/store/toastStore";
+import { useThemeStore } from "@/store/themeStore";
 import {
   createUserLocationIcon,
   createMechanicIcon,
@@ -32,12 +33,37 @@ L.Icon.Default.mergeOptions({
   shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
 });
 
-// ─── Map updater — recenters when userLocation changes ─────────────────────
+// ─── Map updater — follows the user smoothly instead of snapping ───────────
 function MapUpdater({ center }) {
   const map = useMap();
+  const first = useRef(true);
   useEffect(() => {
-    map.setView(center, map.getZoom());
+    if (first.current) {
+      map.setView(center, map.getZoom());
+      first.current = false;
+      return;
+    }
+    map.panTo(center, { animate: true, duration: 0.8, easeLinearity: 0.25 });
   }, [center, map]);
+  return null;
+}
+
+// ─── Fit the route into view once per target ───────────────────────────────
+function FitRoute({ routePath, target }) {
+  const map = useMap();
+  const fittedRef = useRef("");
+  const key = target ? `${target.lat},${target.lng}` : "";
+  useEffect(() => {
+    if (!target || !routePath?.length) return;
+    if (fittedRef.current === key) return;
+    fittedRef.current = key;
+    map.fitBounds(L.latLngBounds(routePath), {
+      padding: [44, 44],
+      maxZoom: 16,
+      animate: true,
+      duration: 0.8,
+    });
+  }, [key, routePath, target, map]);
   return null;
 }
 
@@ -168,7 +194,9 @@ function MechanicPopupContent({ name, rating, subtitle }) {
 //  Main MapView
 // ═══════════════════════════════════════════════════════════════════════════
 
-export default function MapView({ role = "customer" }) {
+export default function MapView({ role = "customer", compact = false }) {
+  const theme = useThemeStore((s) => s.theme);
+  const isDark = theme === "dark";
   const userLocation = useTrackingStore((s) => s.userLocation);
   const mechanicLocation = useTrackingStore((s) => s.mechanicLocation);
   const navigationTarget = useTrackingStore((s) => s.navigationTarget);
@@ -283,12 +311,19 @@ export default function MapView({ role = "customer" }) {
       <MapContainer
         center={userLocation}
         zoom={13}
+        minZoom={3}
+        maxZoom={19}
         style={{ height: "100%", width: "100%", zIndex: 1 }}
         zoomControl={false}
+        attributionControl={false}
       >
+        {/* Keyless OSM tiles. CARTO now watermarks without an API key, which
+            left the map blank in the app. */}
         <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://a.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          key={isDark ? "dark" : "light"}
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          maxZoom={19}
           eventHandlers={{
             tileerror: (e) => console.warn("Tile failed:", e.tile?.src),
           }}
@@ -321,11 +356,22 @@ export default function MapView({ role = "customer" }) {
         {/* ── Navigation route (customer & mechanic only) ────────────── */}
         {showNavigation && routePath && (
           <>
+            {/* Casing keeps the line readable over busy streets. */}
             <Polyline
               positions={routePath}
-              color="var(--primary)"
+              color={isDark ? "rgba(8,14,24,0.9)" : "rgba(255,255,255,0.95)"}
+              weight={9}
+              opacity={0.9}
+              lineCap="round"
+              lineJoin="round"
+            />
+            <Polyline
+              positions={routePath}
+              color={isDark ? "#8AB4F8" : "#1A73E8"}
               weight={5}
-              opacity={0.7}
+              opacity={0.95}
+              lineCap="round"
+              lineJoin="round"
             >
               <Tooltip sticky>
                 <span className="text-xs font-semibold">
@@ -335,6 +381,16 @@ export default function MapView({ role = "customer" }) {
                 </span>
               </Tooltip>
             </Polyline>
+            {/* Animated direction flow, like native navigation apps. */}
+            <Polyline
+              className="route-flow"
+              positions={routePath}
+              color={isDark ? "#E8F0FE" : "#FFFFFF"}
+              weight={2}
+              opacity={0.85}
+              lineCap="round"
+            />
+            <FitRoute routePath={routePath} target={navigationTarget} />
 
             {/* Midpoint distance label */}
             {routePath.length > 0 && routeDistance != null && (
@@ -376,6 +432,7 @@ export default function MapView({ role = "customer" }) {
           <Marker
             position={[navigationTarget.lat, navigationTarget.lng]}
             icon={targetIcon}
+            className="marker-target-pulse"
           >
             <Popup>
               <div className="map-popup-glass">
@@ -434,8 +491,21 @@ export default function MapView({ role = "customer" }) {
 
         {/* ── Overlay controls (zoom + my-location) ────────────────────── */}
         <MapControls />
-        <MapLegend />
+        {/* The floating window is 280×180: the legend would cover the map. */}
+        {!compact && <MapLegend />}
       </MapContainer>
+      {/* OSM credit as our own caption: Leaflet's control sat under the zoom
+          column in this small card. Linked, so the attribution requirement is
+          met without the clipped "Leaflet |" prefix. */}
+      <a
+        href="https://www.openstreetmap.org/copyright"
+        target="_blank"
+        rel="noreferrer"
+        style={{ minHeight: 0 }}
+        className="absolute bottom-1 left-1/2 z-[500] inline-flex -translate-x-1/2 items-center rounded bg-[var(--surface-card)] px-1.5 py-0.5 text-[9px] leading-tight text-[var(--text-muted)]"
+      >
+        © OpenStreetMap
+      </a>
     </div>
   );
 }

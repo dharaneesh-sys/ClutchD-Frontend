@@ -34,8 +34,11 @@ export function useProviderOverview() {
         e.status === "fulfilled"
           ? { data: Array.isArray(e.value.data?.earnings) ? e.value.data.earnings : [], total: e.value.data?.total ?? null }
           : null,
-      activeJobs: a.status === "fulfilled" ? a.value.data?.jobs ?? [] : null,
-      history: h.status === "fulfilled" ? h.value.data?.jobs ?? [] : null,
+      // Non-array payloads must not reach deriveStats — `.filter`/`.length` on
+      // an object threw inside this hook, which unmounted the whole dashboard
+      // (and its bottom nav) instead of showing an empty list.
+      activeJobs: a.status === "fulfilled" ? (Array.isArray(a.value.data?.jobs) ? a.value.data.jobs : []) : null,
+      history: h.status === "fulfilled" ? (Array.isArray(h.value.data?.jobs) ? h.value.data.jobs : []) : null,
       errors: {
         earnings: e.status === "rejected",
         activeJobs: a.status === "rejected",

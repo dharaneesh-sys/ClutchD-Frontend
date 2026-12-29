@@ -72,6 +72,17 @@ export const useTrackingStore = create((set, get) => ({
     }
   },
   setNavigationTarget: (coords) => set({ navigationTarget: coords }),
+  /**
+   * End active navigation. Pass the job id to avoid clearing a newer route
+   * that was started for a different job.
+   */
+  clearNavigationTarget: (jobId) =>
+    set((state) => {
+      const target = state.navigationTarget;
+      if (!target) return state;
+      if (jobId && target.jobId && target.jobId !== jobId) return state;
+      return { navigationTarget: null };
+    }),
   setEstimatedArrival: (seconds) => set({ estimatedArrival: seconds }),
 
   /**
