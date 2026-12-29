@@ -73,3 +73,9 @@ googleauth.txt
 keystore.properties
 *.jks
 *.keystore
+
+# Playwright HTML report (generated per run)
+playwright-report/
+
+# Playwright per-test artifacts (generated per run)
+test-results/
