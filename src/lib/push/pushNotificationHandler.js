@@ -8,6 +8,7 @@
 import { useToastStore } from "@/store/toastStore";
 import { useAuthStore } from "@/store/authStore";
 import { onPushReceived } from "./pushService";
+import { resolveNotificationRoute } from "./deepLink";
 
 // ── Severity → store method ───────────────────────────────────────────
 
@@ -33,6 +34,16 @@ const ROLE_DASHBOARD = "/dashboard/{role}";
  * @type {Object<string, {severity: string, defaultMsg: string, deepLink: string|null}>}
  */
 export const PUSH_TYPE_MAP = {
+  new_offer: {
+    severity: "info",
+    defaultMsg: "New service request nearby",
+    deepLink: null,
+  },
+  NEW_OFFER: {
+    severity: "info",
+    defaultMsg: "New service request nearby",
+    deepLink: null,
+  },
   NEW_JOB: {
     severity: "info",
     defaultMsg: "New job available nearby",
@@ -110,13 +121,20 @@ function resolveConfig(data) {
   // the type-specific default message.
   const message = data.body || data.title || mapping.defaultMsg;
 
+  const role = useAuthStore.getState().user?.role;
   // Allow the payload to override the deep link (e.g. a dynamic route)
   let deepLink = data.deepLink || mapping.deepLink || null;
+
+  // Offer pushes only carry type/offerId — resolve them to the request screen.
+  if (!deepLink) {
+    deepLink = resolveNotificationRoute(data, role);
+  } else if (deepLink.startsWith("clutchd://")) {
+    deepLink = resolveNotificationRoute(data, role);
+  }
 
   // Expand the role placeholder against the signed-in user. With no user
   // signed in there is no meaningful dashboard to open — drop the link.
   if (deepLink && deepLink.includes("{role}")) {
-    const role = useAuthStore.getState().user?.role;
     deepLink = role ? deepLink.replace("{role}", role) : null;
   }
 

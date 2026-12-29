@@ -2,6 +2,7 @@ import { getToken, deleteToken, onMessage } from "firebase/messaging";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { getMessagingInstance } from "./firebase.js";
 import { isPlatform } from "../utils.js";
+import { PUSH_ACTION_EVENT } from "./deepLink.js";
 
 // ── Types ────────────────────────────────────────────────────────────
 /**
@@ -71,24 +72,81 @@ async function unregisterWeb(token) {
  * Register for push on mobile via Capacitor PushNotifications plugin.
  * @returns {Promise<string|null>} push token or null
  */
+/**
+ * Android 8+ takes sound, vibration and heads-up priority from a channel.
+ * MainActivity creates the channel too, but calling this here covers WebView
+ * reloads and older native shells. Leaving `sound` unset keeps the default
+ * system notification sound.
+ */
+async function ensureAndroidChannels() {
+  if (!isPlatform("capacitor")) return;
+  const channels = [
+    {
+      id: "clutchd_requests",
+      name: "Service requests",
+      description: "New customer service requests for mechanics and garages",
+      importance: 5,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+    },
+    {
+      id: "fcm_fallback_notification_channel",
+      name: "Service requests",
+      description: "New customer service requests",
+      importance: 5,
+      visibility: 1,
+      vibration: true,
+      lights: true,
+    },
+  ];
+  for (const channel of channels) {
+    try {
+      await PushNotifications.createChannel(channel);
+    } catch {
+      // Older Android versions do not have channels; safe to ignore.
+    }
+  }
+}
+
+/**
+ * Register for push on mobile via Capacitor PushNotifications plugin.
+ * @returns {Promise<string|null>} push token or null
+ */
 async function registerCapacitor() {
+  await ensureAndroidChannels();
+
   const permResult = await PushNotifications.requestPermissions();
   if (permResult.receive !== "granted") return null;
 
-  await PushNotifications.register();
-
   return new Promise((resolve) => {
-    const handler = (/** @type {any} */ result) => {
-      PushNotifications.removeAllListeners();
-      const token = result.value ?? null;
+    let settled = false;
+    /** @type {any} */ let regHandle = null;
+    /** @type {any} */ let errHandle = null;
+
+    const finish = (token) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { regHandle?.remove?.(); } catch { /* ignore */ }
+      try { errHandle?.remove?.(); } catch { /* ignore */ }
       resolve(token);
     };
-    PushNotifications.addListener("registration", handler);
-    // timeout after 10 s to avoid hanging
-    setTimeout(() => {
-      PushNotifications.removeAllListeners();
-      resolve(null);
-    }, 10_000);
+
+    // Only remove our two registration listeners. removeAllListeners() here
+    // also removed the foreground/tap listeners wired in setupPushListeners.
+    const timer = setTimeout(() => finish(null), 10_000);
+
+    Promise.all([
+      PushNotifications.addListener("registration", (result) => finish(result.value ?? null)),
+      PushNotifications.addListener("registrationError", () => finish(null)),
+    ]).then(([reg, err]) => {
+      regHandle = reg;
+      errHandle = err;
+      if (settled) finish(null);
+    }).catch(() => finish(null));
+
+    PushNotifications.register().catch(() => finish(null));
   });
 }
 
@@ -222,23 +280,25 @@ export function onPushReceived(handler) {
  * @returns {Promise<() => void>} — a cleanup function to tear down listeners
  */
 export async function setupPushListeners() {
+  /** @type {any} */ let actionHandle = null;
+
   if (isPlatform("capacitor")) {
-    // Foreground: handled by onPushReceived above
-    // Background: handled by the OS / Capacitor automatically
-    // Register listeners for notification tap actions
-    await PushNotifications.addListener(
+    await ensureAndroidChannels();
+    // Taps: hand the payload to PushInit, which resolves the route from
+    // deepLink/offerId/jobId and the signed-in role, then navigates in-app.
+    actionHandle = await PushNotifications.addListener(
       "pushNotificationActionPerformed",
       (action) => {
-        const data = action.notification.data;
-        if (data?.deepLink) {
-          window.location.href = data.deepLink;
-        }
+        const data = action?.notification?.data || action?.data || {};
+        try {
+          window.dispatchEvent(new CustomEvent(PUSH_ACTION_EVENT, { detail: data }));
+        } catch { /* ignore */ }
       },
     );
   }
 
-  // Return a no-op cleanup — individual handlers manage their own lifecycle
   return () => {
+    try { actionHandle?.remove?.(); } catch { /* ignore */ }
     if (foregroundCleanup) {
       foregroundCleanup();
       foregroundCleanup = null;
