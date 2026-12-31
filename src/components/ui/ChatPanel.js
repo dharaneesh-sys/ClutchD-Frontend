@@ -19,11 +19,13 @@ const ROLE_BADGE = {
   garage: "Garage",
 };
 
+const EMPTY_MESSAGES = [];
+
 export function ChatPanel({ jobId, otherUserName, otherUserRole, onClose }) {
   const user = useAuthStore((s) => s.user);
   const conversations = useChatStore((s) => s.conversations);
   const fetchHistory = useChatStore((s) => s.fetchHistory);
-  const messages = conversations[jobId] || [];
+  const messages = conversations[jobId] || EMPTY_MESSAGES;
 
   const [inputValue, setInputValue] = useState("");
   const [uploading, setUploading] = useState(false);

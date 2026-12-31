@@ -21,7 +21,7 @@ export function NotificationBell() {
         setUnreadCount(res.data.unread_count);
       }
     }).catch(() => {});
-  }, []);
+  }, [setUnreadCount]);
 
   // Handle click outside to close
   useEffect(() => {

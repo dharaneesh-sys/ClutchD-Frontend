@@ -6,7 +6,7 @@ const config = {
   webDir: 'out',
   server: {
     androidScheme: 'https',
-    cleartext: true,
+    cleartext: false,
   },
   plugins: {
     // Native shell chrome. Colours here are only the pre-hydration defaults;
